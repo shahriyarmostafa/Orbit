@@ -37,3 +37,21 @@ function isDarkMode(): bool {
     return !empty($_SESSION['dark_mode']);
 }
 
+function getUserTimezone(): string {
+    return $_SESSION['timezone'] ?? 'UTC';
+}
+
+function generateCsrfToken(): string {
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+function validateCsrfToken(?string $token): bool {
+    if (empty($_SESSION['csrf_token']) || empty($token)) {
+        return false;
+    }
+    return hash_equals($_SESSION['csrf_token'], $token);
+}
+

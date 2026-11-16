@@ -8,6 +8,15 @@ requireAuth();
 $userId = getCurrentUserId();
 $username = getCurrentUsername();
 $isDark = isDarkMode();
+$userTz = getUserTimezone();
+
+try {
+    $nowUser = new DateTime('now', new DateTimeZone($userTz));
+} catch (\Exception $e) {
+    $userTz = 'UTC';
+    $nowUser = new DateTime('now', new DateTimeZone('UTC'));
+}
+$todayStr = $nowUser->format('Y-m-d');
 
 $taskModel = new Task();
 $categoryModel = new Category();
@@ -684,6 +693,30 @@ function filterUrl(array $overrides = []): string {
             color: #38bdf8;
         }
 
+        .pill-urgency-overdue {
+            background: rgba(239, 68, 68, 0.18);
+            border-color: rgba(239, 68, 68, 0.45);
+            color: #fca5a5;
+        }
+
+        .pill-urgency-imminent {
+            background: rgba(249, 115, 22, 0.18);
+            border-color: rgba(249, 115, 22, 0.45);
+            color: #fdba74;
+            animation: pulseUrgent 2s infinite;
+        }
+
+        .pill-urgency-today {
+            background: rgba(234, 179, 8, 0.16);
+            border-color: rgba(234, 179, 8, 0.35);
+            color: #fde047;
+        }
+
+        @keyframes pulseUrgent {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.65; }
+        }
+
         /* Action Buttons on Hover */
         .row-action-btn {
             width: 32px;
@@ -1015,10 +1048,41 @@ function filterUrl(array $overrides = []): string {
                                                 'medium' => 'pill-priority-medium',
                                                 default => 'pill-priority-low'
                                             };
+
+                                            // Urgency computation for uncompleted tasks
+                                            $urgencyBadge = null;
+                                            if (!$task['is_completed'] && !empty($task['due_date'])) {
+                                                if (!empty($task['due_time'])) {
+                                                    $taskDueDT = DateTime::createFromFormat('Y-m-d H:i:s', $task['due_date'] . ' ' . $task['due_time'], new DateTimeZone($userTz));
+                                                    if (!$taskDueDT) {
+                                                        $taskDueDT = DateTime::createFromFormat('Y-m-d H:i', $task['due_date'] . ' ' . substr($task['due_time'], 0, 5), new DateTimeZone($userTz));
+                                                    }
+                                                } else {
+                                                    $taskDueDT = DateTime::createFromFormat('Y-m-d H:i:s', $task['due_date'] . ' 23:59:59', new DateTimeZone($userTz));
+                                                }
+
+                                                if ($taskDueDT) {
+                                                    $diffSeconds = $taskDueDT->getTimestamp() - $nowUser->getTimestamp();
+                                                    if ($diffSeconds < 0) {
+                                                        $urgencyBadge = ['class' => 'pill-urgency-overdue', 'icon' => 'bi-exclamation-octagon-fill', 'text' => 'Overdue'];
+                                                    } elseif ($diffSeconds <= 900) {
+                                                        $urgencyBadge = ['class' => 'pill-urgency-imminent', 'icon' => 'bi-alarm-fill', 'text' => 'Due <15m'];
+                                                    } elseif ($taskDueDT->format('Y-m-d') === $todayStr) {
+                                                        $urgencyBadge = ['class' => 'pill-urgency-today', 'icon' => 'bi-clock-fill', 'text' => 'Due Today'];
+                                                    }
+                                                }
+                                            }
                                         ?>
                                         <span class="pill-badge <?= $priClass ?>">
                                             <?= ucfirst(htmlspecialchars($task['priority'])) ?>
                                         </span>
+
+                                        <?php if ($urgencyBadge): ?>
+                                            <span class="pill-badge <?= $urgencyBadge['class'] ?>">
+                                                <i class="bi <?= $urgencyBadge['icon'] ?>"></i>
+                                                <span><?= $urgencyBadge['text'] ?></span>
+                                            </span>
+                                        <?php endif; ?>
                                     </div>
 
                                     <?php if (!empty($task['description'])): ?>
@@ -1034,7 +1098,7 @@ function filterUrl(array $overrides = []): string {
                                 <?php if (!empty($task['due_date'])): ?>
                                     <span class="pill-badge pill-cat d-none d-sm-inline-flex" style="font-family: 'JetBrains Mono', monospace; font-size: 0.725rem;">
                                         <i class="bi bi-calendar3"></i>
-                                        <span><?= htmlspecialchars(date('M d', strtotime($task['due_date']))) ?></span>
+                                        <span><?= htmlspecialchars(date('M d', strtotime($task['due_date']))) ?><?= !empty($task['due_time']) ? ' ' . htmlspecialchars(substr($task['due_time'], 0, 5)) : '' ?></span>
                                     </span>
                                 <?php endif; ?>
 
@@ -1168,6 +1232,8 @@ function filterUrl(array $overrides = []): string {
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <!-- Interactive Lumen Cursor Engine -->
     <script src="assets/js/lumen.js"></script>
+    <!-- Smart Reminder & Alarm Engine -->
+    <script src="assets/js/reminder.js"></script>
 
     <!-- Client-Side Dashboard Logic -->
     <script>
