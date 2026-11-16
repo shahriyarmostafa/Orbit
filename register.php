@@ -12,12 +12,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email    = $_POST['email'] ?? '';
     $password = $_POST['password'] ?? '';
     $confirm  = $_POST['confirm_password'] ?? '';
+    $timezone = $_POST['timezone'] ?? 'UTC';
+
+    // Validate timezone string
+    try { new DateTimeZone($timezone); } catch (\Exception $e) { $timezone = 'UTC'; }
 
     if ($password !== $confirm) {
         $error = 'Passwords do not match.';
     } else {
         $userModel = new User();
-        $result = $userModel->register($username, $email, $password);
+        $result = $userModel->register($username, $email, $password, $timezone);
 
         if ($result['success']) {
             $success = $result['message'];
@@ -481,6 +485,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <span>Create Account</span>
                     <i class="bi bi-arrow-right"></i>
                 </button>
+
+                <!-- Hidden: auto-filled with the user's browser timezone -->
+                <input type="hidden" name="timezone" id="timezoneField" value="UTC">
             </form>
 
             <!-- Card Footer -->
@@ -494,6 +501,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <!-- Micro-Interactions Script -->
     <script>
+        // Auto-detect and store browser timezone before form submit
+        (function () {
+            try {
+                const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+                if (tz) document.getElementById('timezoneField').value = tz;
+            } catch (e) { /* fallback stays 'UTC' */ }
+        })();
+
         // Password Visibility Toggles
         function setupToggle(inputId, btnId, iconId) {
             const input = document.getElementById(inputId);

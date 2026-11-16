@@ -1136,6 +1136,23 @@ function filterUrl(array $overrides = []): string {
                             <label for="taskDueDate" class="form-label small fw-semibold text-secondary mb-1">Due Date</label>
                             <input type="date" class="form-control search-input-custom px-3" id="taskDueDate" name="due_date">
                         </div>
+
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label for="taskDueTime" class="form-label small fw-semibold text-secondary mb-1">Due Time <span class="text-muted fw-normal">(optional)</span></label>
+                                <input type="time" class="form-control search-input-custom px-3" id="taskDueTime" name="due_time">
+                            </div>
+                            <div class="col-6">
+                                <label for="taskReminderOffset" class="form-label small fw-semibold text-secondary mb-1">Remind Me</label>
+                                <select class="filter-select w-100" id="taskReminderOffset" name="reminder_offset">
+                                    <option value="">No reminder</option>
+                                    <option value="0">At due time</option>
+                                    <option value="15">15 min before</option>
+                                    <option value="30">30 min before</option>
+                                    <option value="60">1 hour before</option>
+                                </select>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="modal-footer border-top border-secondary border-opacity-25 pt-2">
@@ -1252,6 +1269,9 @@ function filterUrl(array $overrides = []): string {
                     document.getElementById('taskCategory').value = t.category_id || '';
                     document.getElementById('taskPriority').value = t.priority || 'medium';
                     document.getElementById('taskDueDate').value = t.due_date || '';
+                    document.getElementById('taskDueTime').value = t.due_time || '';
+                    document.getElementById('taskReminderOffset').value = (t.reminder_time !== null && t.reminder_time !== '') ? '' : '';
+                    // Reminder offset can't be reverse-computed easily — just leave blank on edit
                     taskModal.show();
                 } else {
                     alert(data.message || 'Task could not be loaded.');
@@ -1275,7 +1295,9 @@ function filterUrl(array $overrides = []): string {
                 description: form.description.value,
                 category_id: form.category_id.value,
                 priority: form.priority.value,
-                due_date: form.due_date.value
+                due_date: form.due_date.value,
+                due_time: form.due_time.value,
+                reminder_offset: form.reminder_offset.value
             };
 
             const alertEl = document.getElementById('modalAlert');

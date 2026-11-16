@@ -56,36 +56,44 @@ switch ($action) {
         break;
 
     case 'create':
-        $title       = trim($requestData['title'] ?? '');
-        $description = trim($requestData['description'] ?? '');
-        $categoryId  = !empty($requestData['category_id']) ? (int)$requestData['category_id'] : null;
-        $priority    = $requestData['priority'] ?? 'medium';
-        $dueDate     = !empty($requestData['due_date']) ? $requestData['due_date'] : null;
+        $title          = trim($requestData['title'] ?? '');
+        $description    = trim($requestData['description'] ?? '');
+        $categoryId     = !empty($requestData['category_id']) ? (int)$requestData['category_id'] : null;
+        $priority       = $requestData['priority'] ?? 'medium';
+        $dueDate        = !empty($requestData['due_date']) ? $requestData['due_date'] : null;
+        $dueTime        = !empty($requestData['due_time']) ? $requestData['due_time'] : null;
+        $reminderOffset = $requestData['reminder_offset'] !== '' ? $requestData['reminder_offset'] : null;
 
         $result = $taskModel->create($userId, [
-            'title'       => $title,
-            'description' => $description,
-            'category_id' => $categoryId,
-            'priority'    => $priority,
-            'due_date'    => $dueDate
+            'title'           => $title,
+            'description'     => $description,
+            'category_id'     => $categoryId,
+            'priority'        => $priority,
+            'due_date'        => $dueDate,
+            'due_time'        => $dueTime,
+            'reminder_offset' => $reminderOffset,
         ]);
         echo json_encode($result);
         break;
 
     case 'update':
-        $taskId      = (int)($requestData['task_id'] ?? 0);
-        $title       = trim($requestData['title'] ?? '');
-        $description = trim($requestData['description'] ?? '');
-        $categoryId  = !empty($requestData['category_id']) ? (int)$requestData['category_id'] : null;
-        $priority    = $requestData['priority'] ?? 'medium';
-        $dueDate     = !empty($requestData['due_date']) ? $requestData['due_date'] : null;
+        $taskId         = (int)($requestData['task_id'] ?? 0);
+        $title          = trim($requestData['title'] ?? '');
+        $description    = trim($requestData['description'] ?? '');
+        $categoryId     = !empty($requestData['category_id']) ? (int)$requestData['category_id'] : null;
+        $priority       = $requestData['priority'] ?? 'medium';
+        $dueDate        = !empty($requestData['due_date']) ? $requestData['due_date'] : null;
+        $dueTime        = !empty($requestData['due_time']) ? $requestData['due_time'] : null;
+        $reminderOffset = isset($requestData['reminder_offset']) && $requestData['reminder_offset'] !== '' ? $requestData['reminder_offset'] : null;
 
         $result = $taskModel->update($taskId, $userId, [
-            'title'       => $title,
-            'description' => $description,
-            'category_id' => $categoryId,
-            'priority'    => $priority,
-            'due_date'    => $dueDate
+            'title'           => $title,
+            'description'     => $description,
+            'category_id'     => $categoryId,
+            'priority'        => $priority,
+            'due_date'        => $dueDate,
+            'due_time'        => $dueTime,
+            'reminder_offset' => $reminderOffset,
         ]);
         echo json_encode($result);
         break;
@@ -115,6 +123,51 @@ switch ($action) {
         $isDark = !empty($requestData['dark_mode']);
         $success = $userModel->setDarkMode($userId, $isDark);
         echo json_encode(['success' => $success, 'dark_mode' => $isDark]);
+        break;
+
+    case 'get_reminders':
+        // Returns tasks whose reminder_time has passed and haven't been alerted yet
+        $reminders = $taskModel->getDueReminders($userId);
+        echo json_encode(['success' => true, 'reminders' => $reminders]);
+        break;
+
+    case 'reminder_sent':
+        $taskId = (int)($requestData['task_id'] ?? 0);
+        if ($taskId <= 0) {
+            echo json_encode(['success' => false, 'message' => 'Invalid task ID.']);
+            exit;
+        }
+        $success = $taskModel->markReminderSent($taskId, $userId);
+        echo json_encode(['success' => $success]);
+        break;
+
+    case 'snooze':
+        $taskId  = (int)($requestData['task_id'] ?? 0);
+        $minutes = (int)($requestData['minutes'] ?? 5);
+        // Only allow preset snooze values
+        if (!in_array($minutes, [5, 10, 15, 30], true)) {
+            echo json_encode(['success' => false, 'message' => 'Invalid snooze duration.']);
+            exit;
+        }
+        if ($taskId <= 0) {
+            echo json_encode(['success' => false, 'message' => 'Invalid task ID.']);
+            exit;
+        }
+        $success = $taskModel->snoozeTask($taskId, $userId, $minutes);
+        echo json_encode(['success' => $success, 'snoozed_minutes' => $minutes]);
+        break;
+
+    case 'set_timezone':
+        $timezone = trim($requestData['timezone'] ?? '');
+        // Basic sanity check — PHP's DateTimeZone will throw on invalid values
+        try {
+            new DateTimeZone($timezone);
+        } catch (\Exception $e) {
+            echo json_encode(['success' => false, 'message' => 'Invalid timezone.']);
+            exit;
+        }
+        $success = $userModel->setTimezone($userId, $timezone);
+        echo json_encode(['success' => $success, 'timezone' => $timezone]);
         break;
 
     default:
