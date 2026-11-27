@@ -122,6 +122,95 @@ class User {
     }
 
     /**
+     * Authenticate or register a user via Google OAuth profile
+     */
+    public function findOrCreateFromGoogle(array $profile): array {
+        $googleId = trim($profile['sub'] ?? $profile['id'] ?? '');
+        $email    = trim(strtolower($profile['email'] ?? ''));
+        $name     = trim($profile['name'] ?? '');
+
+        if (empty($googleId) || empty($email)) {
+            return ['success' => false, 'message' => 'Invalid Google profile payload.'];
+        }
+
+        // 1. Check if user exists with google_id
+        $stmt = $this->db->prepare("SELECT * FROM users WHERE google_id = :google_id LIMIT 1");
+        $stmt->execute(['google_id' => $googleId]);
+        $user = $stmt->fetch();
+
+        // 2. If not found by google_id, check by email to link account
+        if (!$user) {
+            $stmt = $this->db->prepare("SELECT * FROM users WHERE email = :email LIMIT 1");
+            $stmt->execute(['email' => $email]);
+            $user = $stmt->fetch();
+
+            if ($user) {
+                $update = $this->db->prepare("UPDATE users SET google_id = :google_id WHERE id = :id");
+                $update->execute(['google_id' => $googleId, 'id' => $user['id']]);
+                $user['google_id'] = $googleId;
+            }
+        }
+
+        // 3. If still no user, provision a new user account
+        if (!$user) {
+            // Generate clean, unique username
+            $baseUsername = preg_replace('/[^a-zA-Z0-9_]/', '', strtolower(str_replace(' ', '_', $name)));
+            if (empty($baseUsername)) {
+                $parts = explode('@', $email);
+                $baseUsername = preg_replace('/[^a-zA-Z0-9_]/', '', strtolower($parts[0]));
+            }
+            if (strlen($baseUsername) < 3) {
+                $baseUsername = 'orbit_user';
+            }
+            if (strlen($baseUsername) > 40) {
+                $baseUsername = substr($baseUsername, 0, 40);
+            }
+
+            $username = $baseUsername;
+            $counter = 1;
+            while (true) {
+                $chk = $this->db->prepare("SELECT id FROM users WHERE username = :uname LIMIT 1");
+                $chk->execute(['uname' => $username]);
+                if (!$chk->fetch()) {
+                    break;
+                }
+                $username = $baseUsername . '_' . $counter++;
+            }
+
+            $insert = $this->db->prepare("
+                INSERT INTO users (username, email, google_id, password_hash, timezone)
+                VALUES (:username, :email, :google_id, NULL, 'UTC')
+            ");
+            $inserted = $insert->execute([
+                'username'  => $username,
+                'email'     => $email,
+                'google_id' => $googleId
+            ]);
+
+            if (!$inserted) {
+                return ['success' => false, 'message' => 'Failed to provision user from Google profile.'];
+            }
+
+            $userId = (int)$this->db->lastInsertId();
+            $user = $this->findById($userId);
+        }
+
+        // 4. Establish user session
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
+        session_regenerate_id(true);
+
+        $_SESSION['user_id']   = (int)$user['id'];
+        $_SESSION['username']  = $user['username'];
+        $_SESSION['email']     = $user['email'];
+        $_SESSION['dark_mode'] = (bool)($user['dark_mode'] ?? 0);
+        $_SESSION['timezone']  = $user['timezone'] ?: 'UTC';
+
+        return ['success' => true, 'user' => $user];
+    }
+
+    /**
      * Find user by ID
      */
     public function findById(int $id): ?array {
