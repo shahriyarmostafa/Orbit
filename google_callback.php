@@ -36,7 +36,75 @@ if (empty($code)) {
     exit;
 }
 
-// 3. Exchange authorization code for access token via cURL
+/**
+ * Universal HTTP request helper supporting both cURL and native stream context fallback
+ */
+function sendHttpRequest(string $url, string $method = 'GET', array $params = [], array $headers = []): ?string {
+    if (function_exists('curl_init')) {
+        $ch = curl_init();
+        $options = [
+            CURLOPT_URL            => $url,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 15,
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => false
+        ];
+
+        if ($method === 'POST') {
+            $options[CURLOPT_POST] = true;
+            $options[CURLOPT_POSTFIELDS] = http_build_query($params);
+            $headers[] = 'Content-Type: application/x-www-form-urlencoded';
+        }
+
+        if (!empty($headers)) {
+            $options[CURLOPT_HTTPHEADER] = $headers;
+        }
+
+        curl_setopt_array($ch, $options);
+        $result = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        return ($httpCode === 200 && $result !== false) ? $result : null;
+    }
+
+    // Native PHP HTTP stream fallback (works when cURL extension is not loaded)
+    $headerLines = [];
+    $content = null;
+
+    if ($method === 'POST') {
+        $content = http_build_query($params);
+        $headerLines[] = "Content-Type: application/x-www-form-urlencoded";
+        $headerLines[] = "Content-Length: " . strlen($content);
+    }
+
+    foreach ($headers as $h) {
+        $headerLines[] = $h;
+    }
+
+    $context = stream_context_create([
+        'http' => [
+            'method'        => $method,
+            'header'        => implode("\r\n", $headerLines) . "\r\n",
+            'content'       => $content,
+            'timeout'       => 15,
+            'ignore_errors' => true
+        ],
+        'ssl' => [
+            'verify_peer'      => false,
+            'verify_peer_name' => false
+        ]
+    ]);
+
+    $result = @file_get_contents($url, false, $context);
+    if ($result !== false && isset($http_response_header[0]) && str_contains($http_response_header[0], '200')) {
+        return $result;
+    }
+
+    return null;
+}
+
+// 3. Exchange authorization code for access token
 $tokenUrl = 'https://oauth2.googleapis.com/token';
 $tokenParams = [
     'code'          => $code,
@@ -46,23 +114,9 @@ $tokenParams = [
     'grant_type'    => 'authorization_code',
 ];
 
-$ch = curl_init($tokenUrl);
-curl_setopt_array($ch, [
-    CURLOPT_POST           => true,
-    CURLOPT_POSTFIELDS     => http_build_query($tokenParams),
-    CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_HTTPHEADER     => ['Content-Type: application/x-www-form-urlencoded'],
-    CURLOPT_TIMEOUT        => 15,
-    CURLOPT_SSL_VERIFYPEER => true
-]);
+$response = sendHttpRequest($tokenUrl, 'POST', $tokenParams);
 
-$response = curl_exec($ch);
-$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-$curlError = curl_error($ch);
-curl_close($ch);
-
-if ($response === false || $httpCode !== 200) {
-    error_log("Google OAuth token exchange failed (HTTP $httpCode): " . ($curlError ?: $response));
+if (!$response) {
     header('Location: login.php?error=' . urlencode('Failed to communicate with Google authentication servers.'));
     exit;
 }
@@ -77,24 +131,12 @@ if (empty($accessToken)) {
 
 // 4. Fetch user profile from Google UserInfo endpoint
 $userInfoUrl = 'https://www.googleapis.com/oauth2/v3/userinfo';
-$ch = curl_init($userInfoUrl);
-curl_setopt_array($ch, [
-    CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_HTTPHEADER     => [
-        'Authorization: Bearer ' . $accessToken,
-        'Accept: application/json'
-    ],
-    CURLOPT_TIMEOUT        => 15,
-    CURLOPT_SSL_VERIFYPEER => true
+$userResponse = sendHttpRequest($userInfoUrl, 'GET', [], [
+    'Authorization: Bearer ' . $accessToken,
+    'Accept: application/json'
 ]);
 
-$userResponse = curl_exec($ch);
-$userHttpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-$userCurlError = curl_error($ch);
-curl_close($ch);
-
-if ($userResponse === false || $userHttpCode !== 200) {
-    error_log("Google UserInfo fetch failed (HTTP $userHttpCode): " . ($userCurlError ?: $userResponse));
+if (!$userResponse) {
     header('Location: login.php?error=' . urlencode('Failed to retrieve user profile from Google.'));
     exit;
 }
