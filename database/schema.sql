@@ -55,6 +55,21 @@ CREATE TABLE IF NOT EXISTS `tasks` (
     INDEX `idx_tasks_reminder` (`user_id`, `is_completed`, `reminder_sent`, `reminder_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 4. Subtasks Table (Checklists)
+CREATE TABLE IF NOT EXISTS `subtasks` (
+    `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `task_id` INT UNSIGNED NOT NULL,
+    `user_id` INT UNSIGNED NOT NULL,
+    `title` VARCHAR(255) NOT NULL,
+    `is_completed` TINYINT(1) DEFAULT 0,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT `fk_subtasks_task` FOREIGN KEY (`task_id`)
+        REFERENCES `tasks`(`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_subtasks_user` FOREIGN KEY (`user_id`)
+        REFERENCES `users`(`id`) ON DELETE CASCADE,
+    INDEX `idx_subtasks_task` (`task_id`, `user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Seed default global categories
 INSERT INTO `categories` (`user_id`, `name`, `color`) VALUES
 (NULL, 'Work', 'primary'),
