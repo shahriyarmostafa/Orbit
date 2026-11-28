@@ -298,7 +298,7 @@ class Task {
     }
 
     /**
-     * Get paginated tasks with search and category filtering
+     * Get paginated tasks with search, category, view status, and sorting
      */
     public function getPaginated(
         int $userId,
@@ -306,11 +306,21 @@ class Task {
         int $perPage = 10,
         string $search = '',
         ?int $categoryId = null,
-        string $status = 'all'
+        string $status = 'all',
+        string $sort = 'default',
+        string $userTimezone = 'UTC'
     ): array {
         $page = max(1, $page);
         $perPage = max(1, $perPage);
         $offset = ($page - 1) * $perPage;
+
+        try {
+            $nowUser = new DateTime('now', new DateTimeZone($userTimezone ?: 'UTC'));
+        } catch (\Exception $e) {
+            $nowUser = new DateTime('now', new DateTimeZone('UTC'));
+        }
+        $todayStr = $nowUser->format('Y-m-d');
+        $nowTimeStr = $nowUser->format('H:i:s');
 
         $where = ["t.user_id = :user_id"];
         $params = ['user_id' => $userId];
@@ -327,11 +337,19 @@ class Task {
             $params['category_id'] = $categoryId;
         }
 
-        // Filter by status (all, completed, pending)
+        // Filter by view status (all, completed, pending, today, overdue)
         if ($status === 'completed') {
             $where[] = "t.is_completed = 1";
         } elseif ($status === 'pending') {
             $where[] = "t.is_completed = 0";
+        } elseif ($status === 'today') {
+            $where[] = "t.is_completed = 0 AND t.due_date = :today_date";
+            $params['today_date'] = $todayStr;
+        } elseif ($status === 'overdue') {
+            $where[] = "t.is_completed = 0 AND t.due_date IS NOT NULL AND (t.due_date < :today_date OR (t.due_date = :today_date_eq AND t.due_time IS NOT NULL AND t.due_time < :now_time))";
+            $params['today_date'] = $todayStr;
+            $params['today_date_eq'] = $todayStr;
+            $params['now_time'] = $nowTimeStr;
         }
 
         $whereClause = implode(" AND ", $where);
@@ -342,19 +360,23 @@ class Task {
         $total = (int)$countStmt->fetchColumn();
         $totalPages = (int)ceil($total / $perPage);
 
+        // Determine sort order
+        $orderBy = match ($sort) {
+            'due_asc'  => "t.is_completed ASC, CASE WHEN t.due_date IS NULL THEN 1 ELSE 0 END, t.due_date ASC, t.due_time ASC, t.id DESC",
+            'priority' => "t.is_completed ASC, FIELD(t.priority, 'high', 'medium', 'low'), t.id DESC",
+            'newest'   => "t.created_at DESC, t.id DESC",
+            default    => "t.is_completed ASC, FIELD(t.priority, 'high', 'medium', 'low'), CASE WHEN t.due_date IS NULL THEN 1 ELSE 0 END, t.due_date ASC, t.due_time ASC, t.id DESC"
+        };
+
         // Fetch current page data
         $sql = "
-            SELECT t.*, c.name AS category_name, c.color AS category_color
+            SELECT t.*, c.name AS category_name, c.color AS category_color,
+                   (SELECT COUNT(*) FROM subtasks s WHERE s.task_id = t.id) AS subtask_total,
+                   (SELECT COUNT(*) FROM subtasks s WHERE s.task_id = t.id AND s.is_completed = 1) AS subtask_done
             FROM tasks t
             LEFT JOIN categories c ON t.category_id = c.id
             WHERE {$whereClause}
-            ORDER BY 
-                t.is_completed ASC,
-                FIELD(t.priority, 'high', 'medium', 'low'),
-                CASE WHEN t.due_date IS NULL THEN 1 ELSE 0 END,
-                t.due_date ASC,
-                t.due_time ASC,
-                t.id DESC
+            ORDER BY {$orderBy}
             LIMIT :offset, :per_page
         ";
 
@@ -380,27 +402,47 @@ class Task {
     /**
      * Get task statistics for dashboard
      */
-    public function getStats(int $userId): array {
+    public function getStats(int $userId, string $userTimezone = 'UTC'): array {
+        try {
+            $nowUser = new DateTime('now', new DateTimeZone($userTimezone ?: 'UTC'));
+        } catch (\Exception $e) {
+            $nowUser = new DateTime('now', new DateTimeZone('UTC'));
+        }
+        $todayStr = $nowUser->format('Y-m-d');
+        $nowTimeStr = $nowUser->format('H:i:s');
+
         $stmt = $this->db->prepare("
             SELECT 
                 COUNT(*) AS total,
                 SUM(CASE WHEN is_completed = 1 THEN 1 ELSE 0 END) AS completed,
-                SUM(CASE WHEN is_completed = 0 THEN 1 ELSE 0 END) AS pending
+                SUM(CASE WHEN is_completed = 0 THEN 1 ELSE 0 END) AS pending,
+                SUM(CASE WHEN is_completed = 0 AND due_date = :today_date THEN 1 ELSE 0 END) AS today_count,
+                SUM(CASE WHEN is_completed = 0 AND due_date IS NOT NULL AND (due_date < :today_date_ov OR (due_date = :today_date_ov_eq AND due_time IS NOT NULL AND due_time < :now_time)) THEN 1 ELSE 0 END) AS overdue_count
             FROM tasks
             WHERE user_id = :user_id
         ");
-        $stmt->execute(['user_id' => $userId]);
+        $stmt->execute([
+            'user_id'         => $userId,
+            'today_date'      => $todayStr,
+            'today_date_ov'   => $todayStr,
+            'today_date_ov_eq'=> $todayStr,
+            'now_time'        => $nowTimeStr
+        ]);
         $stats = $stmt->fetch();
 
         $total = (int)($stats['total'] ?? 0);
         $completed = (int)($stats['completed'] ?? 0);
         $pending = (int)($stats['pending'] ?? 0);
+        $today = (int)($stats['today_count'] ?? 0);
+        $overdue = (int)($stats['overdue_count'] ?? 0);
         $rate = $total > 0 ? round(($completed / $total) * 100) : 0;
 
         return [
             'total'          => $total,
             'completed'      => $completed,
             'pending'        => $pending,
+            'today'          => $today,
+            'overdue'        => $overdue,
             'completion_rate'=> $rate
         ];
     }
@@ -427,5 +469,91 @@ class Task {
         ");
         $stmt->execute(['user_id' => $userId]);
         return $stmt->fetchAll();
+    }
+
+    /**
+     * Delete all completed tasks for a user
+     */
+    public function clearCompleted(int $userId): int {
+        $stmt = $this->db->prepare("DELETE FROM tasks WHERE user_id = :user_id AND is_completed = 1");
+        $stmt->execute(['user_id' => $userId]);
+        return $stmt->rowCount();
+    }
+
+    /**
+     * Get subtasks for a specific task owned by user
+     */
+    public function getSubtasks(int $taskId, int $userId): array {
+        $stmt = $this->db->prepare("
+            SELECT id, task_id, title, is_completed, created_at
+            FROM subtasks
+            WHERE task_id = :task_id AND user_id = :user_id
+            ORDER BY id ASC
+        ");
+        $stmt->execute(['task_id' => $taskId, 'user_id' => $userId]);
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Add a subtask to an existing task owned by user
+     */
+    public function addSubtask(int $taskId, int $userId, string $title): array {
+        $title = trim($title);
+        if (empty($title)) {
+            return ['success' => false, 'message' => 'Subtask title cannot be empty.'];
+        }
+        if (!$this->findById($taskId, $userId)) {
+            return ['success' => false, 'message' => 'Task not found or access denied.'];
+        }
+
+        $stmt = $this->db->prepare("
+            INSERT INTO subtasks (task_id, user_id, title)
+            VALUES (:task_id, :user_id, :title)
+        ");
+        $ok = $stmt->execute([
+            'task_id' => $taskId,
+            'user_id' => $userId,
+            'title'   => $title
+        ]);
+
+        if ($ok) {
+            return [
+                'success' => true,
+                'subtask' => [
+                    'id'           => (int)$this->db->lastInsertId(),
+                    'task_id'      => $taskId,
+                    'title'        => $title,
+                    'is_completed' => 0
+                ]
+            ];
+        }
+        return ['success' => false, 'message' => 'Failed to add subtask.'];
+    }
+
+    /**
+     * Toggle subtask completion state
+     */
+    public function toggleSubtask(int $subtaskId, int $userId): array {
+        $stmt = $this->db->prepare("SELECT id, is_completed FROM subtasks WHERE id = :id AND user_id = :user_id LIMIT 1");
+        $stmt->execute(['id' => $subtaskId, 'user_id' => $userId]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            return ['success' => false, 'message' => 'Subtask not found.'];
+        }
+
+        $newState = $row['is_completed'] ? 0 : 1;
+        $upd = $this->db->prepare("UPDATE subtasks SET is_completed = :state WHERE id = :id AND user_id = :user_id");
+        $ok = $upd->execute(['state' => $newState, 'id' => $subtaskId, 'user_id' => $userId]);
+
+        return ['success' => $ok, 'is_completed' => (bool)$newState];
+    }
+
+    /**
+     * Delete a subtask
+     */
+    public function deleteSubtask(int $subtaskId, int $userId): bool {
+        $stmt = $this->db->prepare("DELETE FROM subtasks WHERE id = :id AND user_id = :user_id");
+        $stmt->execute(['id' => $subtaskId, 'user_id' => $userId]);
+        return $stmt->rowCount() > 0;
     }
 }
