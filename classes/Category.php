@@ -63,14 +63,35 @@ class Category {
         ]);
 
         if ($executed) {
+            $catId = (int)$this->db->lastInsertId();
             return [
-                'success' => true,
-                'id'      => (int)$this->db->lastInsertId(),
-                'message' => 'Category created successfully.'
+                'success'  => true,
+                'id'       => $catId,
+                'category' => [
+                    'id'    => $catId,
+                    'name'  => $name,
+                    'color' => $color ?: 'secondary'
+                ],
+                'message'  => 'Category created successfully.'
             ];
         }
 
         return ['success' => false, 'message' => 'Failed to create category.'];
+    }
+
+    /**
+     * Delete a user-owned custom category (global defaults with user_id NULL cannot be deleted)
+     */
+    public function delete(int $categoryId, int $userId): bool {
+        $stmt = $this->db->prepare("
+            DELETE FROM categories
+            WHERE id = :id AND user_id = :user_id
+        ");
+        $stmt->execute([
+            'id'      => $categoryId,
+            'user_id' => $userId
+        ]);
+        return $stmt->rowCount() > 0;
     }
 }
 
