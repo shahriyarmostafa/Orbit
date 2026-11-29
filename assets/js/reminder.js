@@ -12,7 +12,7 @@
     let audioCtx = null;
 
     // Initialize Web Audio Context lazily on user interaction
-    function getAudioContext() {
+    async function getAudioContext() {
         if (!audioCtx) {
             const AudioContextClass = window.AudioContext || window.webkitAudioContext;
             if (AudioContextClass) {
@@ -20,44 +20,67 @@
             }
         }
         if (audioCtx && audioCtx.state === 'suspended') {
-            audioCtx.resume();
+            try {
+                await audioCtx.resume();
+            } catch (err) {
+                console.warn('[Orbit Reminders] AudioContext resume failed:', err);
+            }
         }
         return audioCtx;
     }
 
-    // Play a gentle two-tone chime (D5 -> A5)
-    function playChime() {
+    // Tone presets synthesized via Web Audio API
+    const CHIME_PRESETS = {
+        orbit: [
+            { freq: 587.33, delay: 0,    dur: 0.45, gain: 0.35, type: 'sine' },
+            { freq: 880.00, delay: 0.18, dur: 0.70, gain: 0.40, type: 'sine' }
+        ],
+        crystal: [
+            { freq: 1046.50, delay: 0,    dur: 0.35, gain: 0.24, type: 'triangle' },
+            { freq: 1318.51, delay: 0.10, dur: 0.40, gain: 0.24, type: 'sine' },
+            { freq: 1567.98, delay: 0.20, dur: 0.65, gain: 0.28, type: 'sine' }
+        ],
+        pulse: [
+            { freq: 392.00, delay: 0,    dur: 0.22, gain: 0.38, type: 'sine' },
+            { freq: 493.88, delay: 0.14, dur: 0.32, gain: 0.38, type: 'sine' }
+        ],
+        zen: [
+            { freq: 329.63, delay: 0,    dur: 1.15, gain: 0.34, type: 'sine' },
+            { freq: 493.88, delay: 0.03, dur: 1.00, gain: 0.18, type: 'sine' }
+        ],
+        ping: [
+            { freq: 880.00,  delay: 0,    dur: 0.18, gain: 0.30, type: 'sine' },
+            { freq: 880.00,  delay: 0.16, dur: 0.18, gain: 0.30, type: 'sine' },
+            { freq: 1108.73, delay: 0.32, dur: 0.48, gain: 0.36, type: 'sine' }
+        ]
+    };
+
+    // Play the selected reminder chime
+    async function playChime(force = false, toneOverride = null) {
+        if (!force && localStorage.getItem('orbit_sound_enabled') === 'false') {
+            return;
+        }
         try {
-            const ctx = getAudioContext();
+            const ctx = await getAudioContext();
             if (!ctx) return;
 
+            const toneKey = toneOverride || localStorage.getItem('orbit_sound_tone') || 'orbit';
+            const notes = CHIME_PRESETS[toneKey] || CHIME_PRESETS.orbit;
             const now = ctx.currentTime;
-            
-            // First note (587.33 Hz - D5)
-            const osc1 = ctx.createOscillator();
-            const gain1 = ctx.createGain();
-            osc1.type = 'sine';
-            osc1.frequency.setValueAtTime(587.33, now);
-            gain1.gain.setValueAtTime(0, now);
-            gain1.gain.linearRampToValueAtTime(0.2, now + 0.05);
-            gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
-            osc1.connect(gain1);
-            gain1.connect(ctx.destination);
-            osc1.start(now);
-            osc1.stop(now + 0.5);
 
-            // Second note (880 Hz - A5)
-            const osc2 = ctx.createOscillator();
-            const gain2 = ctx.createGain();
-            osc2.type = 'sine';
-            osc2.frequency.setValueAtTime(880, now + 0.18);
-            gain2.gain.setValueAtTime(0, now + 0.18);
-            gain2.gain.linearRampToValueAtTime(0.25, now + 0.23);
-            gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
-            osc2.connect(gain2);
-            gain2.connect(ctx.destination);
-            osc2.start(now + 0.18);
-            osc2.stop(now + 0.9);
+            notes.forEach(n => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = n.type || 'sine';
+                osc.frequency.setValueAtTime(n.freq, now + n.delay);
+                gain.gain.setValueAtTime(0.0001, now + n.delay);
+                gain.gain.linearRampToValueAtTime(n.gain, now + n.delay + 0.03);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + n.delay + n.dur);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now + n.delay);
+                osc.stop(now + n.delay + n.dur + 0.05);
+            });
         } catch (e) {
             console.warn('[Orbit Reminders] Audio chime prevented:', e);
         }
@@ -76,6 +99,8 @@
             document.addEventListener('keydown', requestOnGesture, { once: true });
         }
     }
+
+    window.orbitTestChime = (tone = null) => playChime(true, tone);
 
     // Trigger native browser notification
     function triggerDesktopNotification(task) {
@@ -224,13 +249,21 @@
         });
     }
 
+    function getCsrfHeaders() {
+        const token = document.querySelector('meta[name="csrf-token"]')?.content || '';
+        return {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': token
+        };
+    }
+
     // Dismiss reminder: inform backend and remove card
     async function dismissReminder(taskId, toastEl) {
         animateOutToast(toastEl, () => activeAlerts.delete(taskId));
         try {
             await fetch('api/tasks.php', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getCsrfHeaders(),
                 body: JSON.stringify({ action: 'reminder_sent', task_id: taskId })
             });
         } catch (err) {
@@ -244,7 +277,7 @@
         try {
             await fetch('api/tasks.php', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getCsrfHeaders(),
                 body: JSON.stringify({ action: 'snooze', task_id: taskId, minutes: minutes })
             });
         } catch (err) {
