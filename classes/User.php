@@ -258,4 +258,83 @@ class User {
 
         return $success;
     }
+
+    /**
+     * Update user profile (username & timezone)
+     */
+    public function updateProfile(int $userId, string $username, string $timezone): array {
+        $username = trim($username);
+        $timezone = trim($timezone);
+
+        if (strlen($username) < 3 || strlen($username) > 50) {
+            return ['success' => false, 'message' => 'Username must be between 3 and 50 characters.'];
+        }
+
+        if (!in_array($timezone, DateTimeZone::listIdentifiers(), true)) {
+            return ['success' => false, 'message' => 'Invalid timezone selected.'];
+        }
+
+        $chk = $this->db->prepare("SELECT id FROM users WHERE username = :username AND id != :id LIMIT 1");
+        $chk->execute(['username' => $username, 'id' => $userId]);
+        if ($chk->fetch()) {
+            return ['success' => false, 'message' => 'That username is already taken.'];
+        }
+
+        $stmt = $this->db->prepare("UPDATE users SET username = :username, timezone = :timezone WHERE id = :id");
+        $success = $stmt->execute([
+            'username' => $username,
+            'timezone' => $timezone,
+            'id'       => $userId
+        ]);
+
+        if ($success && isset($_SESSION['user_id']) && $_SESSION['user_id'] == $userId) {
+            $_SESSION['username'] = $username;
+            $_SESSION['timezone'] = $timezone;
+        }
+
+        return $success
+            ? ['success' => true, 'username' => $username, 'timezone' => $timezone]
+            : ['success' => false, 'message' => 'Failed to update profile.'];
+    }
+
+    /**
+     * Check whether user has a local password set
+     */
+    public function hasPassword(int $userId): bool {
+        $stmt = $this->db->prepare("SELECT password_hash FROM users WHERE id = :id LIMIT 1");
+        $stmt->execute(['id' => $userId]);
+        $row = $stmt->fetch();
+        return !empty($row['password_hash']);
+    }
+
+    /**
+     * Update or set user password
+     */
+    public function changePassword(int $userId, string $currentPassword, string $newPassword): array {
+        if (strlen($newPassword) < 6) {
+            return ['success' => false, 'message' => 'New password must be at least 6 characters long.'];
+        }
+
+        $stmt = $this->db->prepare("SELECT password_hash FROM users WHERE id = :id LIMIT 1");
+        $stmt->execute(['id' => $userId]);
+        $user = $stmt->fetch();
+
+        if (!$user) {
+            return ['success' => false, 'message' => 'User not found.'];
+        }
+
+        if (!empty($user['password_hash'])) {
+            if (empty($currentPassword) || !password_verify($currentPassword, $user['password_hash'])) {
+                return ['success' => false, 'message' => 'Current password is incorrect.'];
+            }
+        }
+
+        $newHash = password_hash($newPassword, PASSWORD_DEFAULT);
+        $upd = $this->db->prepare("UPDATE users SET password_hash = :hash WHERE id = :id");
+        $ok = $upd->execute(['hash' => $newHash, 'id' => $userId]);
+
+        return $ok
+            ? ['success' => true, 'message' => 'Password updated successfully.']
+            : ['success' => false, 'message' => 'Failed to update password.'];
+    }
 }
