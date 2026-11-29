@@ -8,25 +8,29 @@ $error = '';
 $success = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $username = $_POST['username'] ?? '';
-    $email    = $_POST['email'] ?? '';
-    $password = $_POST['password'] ?? '';
-    $confirm  = $_POST['confirm_password'] ?? '';
-    $timezone = $_POST['timezone'] ?? 'UTC';
-
-    // Validate timezone string
-    try { new DateTimeZone($timezone); } catch (\Exception $e) { $timezone = 'UTC'; }
-
-    if ($password !== $confirm) {
-        $error = 'Passwords do not match.';
+    if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
+        $error = 'Invalid security token. Please refresh the page and try again.';
     } else {
-        $userModel = new User();
-        $result = $userModel->register($username, $email, $password, $timezone);
+        $username = $_POST['username'] ?? '';
+        $email    = $_POST['email'] ?? '';
+        $password = $_POST['password'] ?? '';
+        $confirm  = $_POST['confirm_password'] ?? '';
+        $timezone = $_POST['timezone'] ?? 'UTC';
 
-        if ($result['success']) {
-            $success = $result['message'];
+        // Validate timezone string
+        try { new DateTimeZone($timezone); } catch (\Exception $e) { $timezone = 'UTC'; }
+
+        if ($password !== $confirm) {
+            $error = 'Passwords do not match.';
         } else {
-            $error = $result['message'];
+            $userModel = new User();
+            $result = $userModel->register($username, $email, $password, $timezone);
+
+            if ($result['success']) {
+                $success = $result['message'];
+            } else {
+                $error = $result['message'];
+            }
         }
     }
 }
@@ -39,14 +43,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <title>Create Account &bull; Orbit</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="assets/css/lumen.css">
     <style>
         :root {
-            --primary-gradient: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
-            --primary-glow: rgba(99, 102, 241, 0.35);
+            --primary-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #06b6d4 100%);
+            --primary-glow: rgba(99, 102, 241, 0.42);
+            --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
         }
 
         * {
@@ -54,12 +59,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         body {
-            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
             min-height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
-            background-color: #0c0f1d;
+            background-color: #050814;
             overflow-x: hidden;
             position: relative;
             margin: 0;
@@ -153,16 +158,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         .glass-card {
-            background: rgba(22, 27, 46, 0.75);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 1.5rem;
+            background: rgba(18, 25, 48, 0.48);
+            backdrop-filter: blur(48px) saturate(210%);
+            -webkit-backdrop-filter: blur(48px) saturate(210%);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 28px;
             padding: 2.5rem 2.25rem;
             box-shadow: 
-                0 20px 50px rgba(0, 0, 0, 0.45),
-                0 0 0 1px rgba(255, 255, 255, 0.05) inset;
-            color: #f1f5f9;
+                inset 0 1px 0 0 rgba(255, 255, 255, 0.24),
+                0 25px 60px rgba(0, 0, 0, 0.48);
+            color: #f8fafc;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .glass-card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, transparent 45%);
+            pointer-events: none;
+        }
+
+        .glass-card > * {
+            position: relative;
+            z-index: 1;
         }
 
         /* Orbit Logo & Brand */
@@ -222,9 +242,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .form-control-custom {
             width: 100%;
             padding: 0.82rem 1rem 0.82rem 2.85rem;
-            background: rgba(15, 23, 42, 0.6);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 0.85rem;
+            background: rgba(15, 21, 42, 0.55);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 16px;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
             color: #f8fafc;
             font-size: 0.95rem;
             transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
@@ -272,7 +295,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             padding: 0.9rem;
             background: var(--primary-gradient);
             border: none;
-            border-radius: 0.85rem;
+            border-radius: 999px;
             color: #ffffff;
             font-weight: 600;
             font-size: 0.975rem;
@@ -280,8 +303,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             cursor: pointer;
             position: relative;
             overflow: hidden;
-            box-shadow: 0 8px 24px var(--primary-glow);
-            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 10px 26px var(--primary-glow);
+            transition: all 0.3s var(--ease-spring);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -488,6 +511,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 <!-- Hidden: auto-filled with the user's browser timezone -->
                 <input type="hidden" name="timezone" id="timezoneField" value="UTC">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
             </form>
 
             <!-- Card Footer -->
