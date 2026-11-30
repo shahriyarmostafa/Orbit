@@ -18,6 +18,13 @@
     let currentX = mouseX;
     let currentY = mouseY;
     let isVisible = false;
+    let rafId = null;
+
+    function startLoop() {
+        if (rafId === null) {
+            rafId = requestAnimationFrame(animate);
+        }
+    }
 
     // Track mouse position
     window.addEventListener('mousemove', (e) => {
@@ -27,22 +34,31 @@
             spotlight.style.opacity = '1';
             isVisible = true;
         }
-    });
+        startLoop();
+    }, { passive: true });
 
     window.addEventListener('mouseleave', () => {
         spotlight.style.opacity = '0';
         isVisible = false;
     });
 
-    // Smooth Lerp animation loop (smooth trailing fluid feel)
+    // Smooth Lerp loop — automatically sleeps when cursor stops moving to save GPU
     function animate() {
-        // Interpolate current towards target with 0.15 factor
-        currentX += (mouseX - currentX) * 0.14;
-        currentY += (mouseY - currentY) * 0.14;
+        const dx = mouseX - currentX;
+        const dy = mouseY - currentY;
 
+        if (Math.abs(dx) < 0.35 && Math.abs(dy) < 0.35) {
+            currentX = mouseX;
+            currentY = mouseY;
+            spotlight.style.transform = `translate3d(${currentX}px, ${currentY}px, 0) translate(-50%, -50%)`;
+            rafId = null;
+            return;
+        }
+
+        currentX += dx * 0.16;
+        currentY += dy * 0.16;
         spotlight.style.transform = `translate3d(${currentX}px, ${currentY}px, 0) translate(-50%, -50%)`;
-        requestAnimationFrame(animate);
+        rafId = requestAnimationFrame(animate);
     }
-
-    animate();
 })();
+
