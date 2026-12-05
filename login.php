@@ -37,6 +37,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="assets/css/lumen.css">
+    <script>
+        (function(){
+            var t = localStorage.getItem('orbit_auth_theme');
+            if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-bs-theme', t);
+        })();
+    </script>
     <style>
         :root {
             --primary-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #06b6d4 100%);
@@ -423,6 +429,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             text-decoration: underline;
         }
     </style>
+    <link rel="stylesheet" href="assets/css/auth-theme.css?v=<?= filemtime(__DIR__ . '/assets/css/auth-theme.css') ?>">
 </head>
 <body>
 
@@ -434,6 +441,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <div class="auth-container">
         <div class="glass-card">
+            <button type="button" class="auth-theme-toggle" id="authThemeToggle" title="Toggle Dark/Light Mode" aria-label="Toggle Theme">
+                <i class="bi bi-moon-stars-fill" id="authThemeIcon"></i>
+            </button>
             
             <!-- Branding Header -->
             <div class="text-center mb-4">
@@ -551,8 +561,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <span>Signing in...</span>
             `;
         });
+
+        // Auth Page Theme Switcher
+        (function initAuthTheme() {
+            const btn = document.getElementById('authThemeToggle');
+            const icon = document.getElementById('authThemeIcon');
+            function syncIcon() {
+                const isLight = document.documentElement.getAttribute('data-bs-theme') === 'light';
+                icon.className = isLight ? 'bi bi-sun-fill' : 'bi bi-moon-stars-fill';
+            }
+            syncIcon();
+            btn.addEventListener('click', () => {
+                const next = document.documentElement.getAttribute('data-bs-theme') === 'light' ? 'dark' : 'light';
+                document.documentElement.setAttribute('data-bs-theme', next);
+                localStorage.setItem('orbit_auth_theme', next);
+                syncIcon();
+                btn.classList.remove('is-pop');
+                void btn.offsetWidth;
+                btn.classList.add('is-pop');
+            });
+        })();
     </script>
     <!-- Interactive Lumen Cursor Engine -->
-    <script src="assets/js/lumen.js"></script>
+    <script src="assets/js/lumen.js?v=<?= filemtime(__DIR__ . '/assets/js/lumen.js') ?>"></script>
 </body>
 </html>
