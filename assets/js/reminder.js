@@ -9,7 +9,58 @@
 
     // Track active task IDs currently shown to avoid duplicate popups
     const activeAlerts = new Set();
+    const alarmLoops = new Map();
     let audioCtx = null;
+
+    function isAlarmTask(taskId) {
+        try {
+            const list = JSON.parse(localStorage.getItem('orbit_alarm_tasks') || '[]').map(Number);
+            return list.includes(Number(taskId));
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function startAlarmLoop(taskId) {
+        if (alarmLoops.has(taskId)) return;
+        playAlarmRing();
+        const id = setInterval(() => playAlarmRing(), 1800);
+        alarmLoops.set(taskId, id);
+    }
+
+    // Real rhythmic 4-pulse alarm clock ringtone (for Alarm Ring Mode)
+    async function playAlarmRing() {
+        if (localStorage.getItem('orbit_sound_enabled') === 'false') return;
+        try {
+            const ctx = await getAudioContext();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+            const pulses = [0, 0.16, 0.32, 0.48];
+            pulses.forEach((offset, idx) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(idx % 2 === 0 ? 880 : 1046.5, now + offset);
+                gain.gain.setValueAtTime(0.0001, now + offset);
+                gain.gain.linearRampToValueAtTime(0.36, now + offset + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.12);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now + offset);
+                osc.stop(now + offset + 0.13);
+            });
+        } catch (e) {
+            console.warn('[Orbit Reminders] Alarm ring prevented:', e);
+        }
+    }
+
+    function stopAlarmLoop(taskId) {
+        const id = alarmLoops.get(taskId);
+        if (id) {
+            clearInterval(id);
+            alarmLoops.delete(taskId);
+        }
+    }
 
     // Initialize Web Audio Context lazily on user interaction
     async function getAudioContext() {
@@ -100,27 +151,92 @@
         }
     }
 
+    let swRegistration = null;
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js').then((reg) => {
+            swRegistration = reg;
+        }).catch(() => {});
+
+        navigator.serviceWorker.addEventListener('message', (event) => {
+            const msg = event.data;
+            if (!msg || msg.type !== 'orbit_notif_action' || !msg.taskId) return;
+            const taskId = Number(msg.taskId);
+            const toastEl = document.querySelector(`.orbit-reminder-card[data-task-id="${taskId}"]`);
+            if (msg.action === 'snooze_5') {
+                snoozeReminder(taskId, 5, toastEl);
+            } else if (msg.action === 'snooze_10') {
+                snoozeReminder(taskId, 10, toastEl);
+            } else if (msg.action === 'dismiss') {
+                dismissReminder(taskId, toastEl);
+            }
+        });
+    }
+
     window.orbitTestChime = (tone = null) => playChime(true, tone);
 
-    // Trigger native browser notification
-    function triggerDesktopNotification(task) {
-        if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    // Trigger native browser / device notification (prefers Service Worker for OS Action Center + Snooze actions)
+    async function triggerDesktopNotification(task, isAlarm = false) {
+        if (!('Notification' in window) || Notification.permission !== 'granted') return false;
+
+        const dueLabel = task.due_time ? `Due at ${task.due_time.substring(0, 5)}` : 'Due now';
+        const title = isAlarm ? `⏰ Alarm: ${task.title}` : `Orbit Reminder: ${task.title}`;
+        const options = {
+            body: `${dueLabel} • Priority: ${(task.priority || 'medium').toUpperCase()}`,
+            tag: `orbit-task-${task.id}`,
+            silent: true,
+            requireInteraction: isAlarm,
+            data: { taskId: task.id }
+        };
 
         try {
-            const dueLabel = task.due_time ? `Due at ${task.due_time.substring(0, 5)}` : 'Due now';
-            const notif = new Notification(`Orbit Reminder: ${task.title}`, {
-                body: `${dueLabel} • Priority: ${task.priority.toUpperCase()}`,
-                icon: 'assets/favicon.ico',
-                tag: `orbit-task-${task.id}`
-            });
+            if (swRegistration && typeof swRegistration.showNotification === 'function') {
+                try {
+                    await swRegistration.showNotification(title, {
+                        ...options,
+                        actions: [
+                            { action: 'snooze_5', title: '+5 min' },
+                            { action: 'snooze_10', title: '+10 min' },
+                            { action: 'dismiss', title: 'Dismiss' }
+                        ]
+                    });
+                    return true;
+                } catch (actionErr) {
+                    await swRegistration.showNotification(title, options);
+                    return true;
+                }
+            }
+            const notif = new Notification(title, options);
             notif.onclick = function () {
                 window.focus();
                 this.close();
             };
+            return true;
         } catch (e) {
             console.warn('[Orbit Reminders] Notification failed:', e);
+            return false;
         }
     }
+
+    window.orbitRequestAndTestNotification = async function () {
+        if (!('Notification' in window)) {
+            return { ok: false, reason: 'unsupported' };
+        }
+        let perm = Notification.permission;
+        if (perm === 'default') {
+            perm = await Notification.requestPermission();
+        }
+        if (perm !== 'granted') {
+            return { ok: false, reason: perm };
+        }
+        playChime();
+        const sent = await triggerDesktopNotification({
+            id: 'test-' + Date.now(),
+            title: 'Desktop notifications are active!',
+            priority: 'medium',
+            due_time: ''
+        });
+        return { ok: sent, reason: perm };
+    };
 
     // Ensure floating toast container exists in DOM
     function getOrCreateContainer() {
@@ -151,6 +267,7 @@
 
         const toast = document.createElement('div');
         toast.id = `orbit-alert-${task.id}`;
+        toast.dataset.taskId = String(task.id);
         toast.className = 'orbit-reminder-card shadow-lg';
         toast.style.cssText = `
             pointer-events: auto;
@@ -259,6 +376,7 @@
 
     // Dismiss reminder: inform backend and remove card
     async function dismissReminder(taskId, toastEl) {
+        stopAlarmLoop(taskId);
         animateOutToast(toastEl, () => activeAlerts.delete(taskId));
         try {
             await fetch('api/tasks.php', {
@@ -273,6 +391,7 @@
 
     // Snooze reminder: inform backend to reschedule and remove card
     async function snoozeReminder(taskId, minutes, toastEl) {
+        stopAlarmLoop(taskId);
         animateOutToast(toastEl, () => activeAlerts.delete(taskId));
         try {
             await fetch('api/tasks.php', {
@@ -286,6 +405,10 @@
     }
 
     function animateOutToast(toastEl, callback) {
+        if (!toastEl) {
+            if (typeof callback === 'function') callback();
+            return;
+        }
         toastEl.style.transition = 'all 0.25s ease-in';
         toastEl.style.opacity = '0';
         toastEl.style.transform = 'translateY(12px) scale(0.95)';
@@ -318,13 +441,16 @@
                     const taskId = parseInt(task.id, 10);
                     if (!activeAlerts.has(taskId)) {
                         activeAlerts.add(taskId);
+                        const alarmOn = isAlarmTask(taskId);
 
-                        if (!soundPlayed) {
+                        if (alarmOn) {
+                            startAlarmLoop(taskId);
+                        } else if (!soundPlayed) {
                             playChime();
                             soundPlayed = true;
                         }
 
-                        triggerDesktopNotification(task);
+                        triggerDesktopNotification(task, alarmOn);
                         showInAppAlert(task);
                     }
                 });
@@ -353,14 +479,16 @@
     `;
     document.head.appendChild(styleSheet);
 
+    window.orbitCheckRemindersNow = checkReminders;
+
     // Bootstrap engine
     initNotificationPermission();
 
     // Check immediately on page load
     checkReminders();
 
-    // Poll every 30 seconds
-    setInterval(checkReminders, 30000);
+    // Poll every 3 seconds for prompt alarm firing
+    setInterval(checkReminders, 3000);
 
     // Check immediately when user re-focuses or switches back to tab
     document.addEventListener('visibilitychange', () => {
