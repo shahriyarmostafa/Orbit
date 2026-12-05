@@ -37,6 +37,8 @@ CREATE TABLE IF NOT EXISTS `tasks` (
     `title` VARCHAR(255) NOT NULL,
     `description` TEXT NULL,
     `priority` ENUM('low', 'medium', 'high') DEFAULT 'medium',
+    `is_pinned` TINYINT(1) DEFAULT 0,
+    `recurrence` ENUM('none', 'daily', 'weekly', 'monthly') DEFAULT 'none',
     `is_completed` TINYINT(1) DEFAULT 0,
     `completed_at` DATETIME NULL,
     `due_date` DATE NULL,

@@ -74,13 +74,15 @@ switch ($action) {
         $priority       = $requestData['priority'] ?? 'medium';
         $dueDate        = !empty($requestData['due_date']) ? $requestData['due_date'] : null;
         $dueTime        = !empty($requestData['due_time']) ? $requestData['due_time'] : null;
-        $reminderOffset = $requestData['reminder_offset'] !== '' ? $requestData['reminder_offset'] : null;
+        $reminderOffset = isset($requestData['reminder_offset']) && $requestData['reminder_offset'] !== '' ? $requestData['reminder_offset'] : null;
+        $recurrence     = $requestData['recurrence'] ?? 'none';
 
         $result = $taskModel->create($userId, [
             'title'           => $title,
             'description'     => $description,
             'category_id'     => $categoryId,
             'priority'        => $priority,
+            'recurrence'      => $recurrence,
             'due_date'        => $dueDate,
             'due_time'        => $dueTime,
             'reminder_offset' => $reminderOffset,
@@ -97,17 +99,24 @@ switch ($action) {
         $dueDate        = !empty($requestData['due_date']) ? $requestData['due_date'] : null;
         $dueTime        = !empty($requestData['due_time']) ? $requestData['due_time'] : null;
         $reminderOffset = isset($requestData['reminder_offset']) && $requestData['reminder_offset'] !== '' ? $requestData['reminder_offset'] : null;
+        $recurrence     = $requestData['recurrence'] ?? 'none';
 
         $result = $taskModel->update($taskId, $userId, [
             'title'           => $title,
             'description'     => $description,
             'category_id'     => $categoryId,
             'priority'        => $priority,
+            'recurrence'      => $recurrence,
             'due_date'        => $dueDate,
             'due_time'        => $dueTime,
             'reminder_offset' => $reminderOffset,
         ]);
         echo json_encode($result);
+        break;
+
+    case 'toggle_pin':
+        $taskId = (int)($requestData['task_id'] ?? 0);
+        echo json_encode($taskModel->togglePin($taskId, $userId));
         break;
 
     case 'delete':

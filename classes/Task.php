@@ -67,6 +67,9 @@ class Task {
         $dueDate        = !empty($data['due_date']) ? $data['due_date'] : null;
         $dueTime        = !empty($data['due_time']) ? trim($data['due_time']) : null;
         $reminderOffset = isset($data['reminder_offset']) ? (int)$data['reminder_offset'] : 0;
+        $recurrence     = in_array($data['recurrence'] ?? 'none', ['none', 'daily', 'weekly', 'monthly'], true)
+            ? $data['recurrence'] : 'none';
+        $isPinned       = !empty($data['is_pinned']) ? 1 : 0;
 
         if (empty($title)) {
             return ['success' => false, 'message' => 'Task title is required.'];
@@ -78,14 +81,21 @@ class Task {
 
         // Calculate UTC reminder trigger time if due date is specified
         $userTimezone = $this->getUserTimezone($userId);
+        if (empty($dueDate) && !empty($dueTime)) {
+            try {
+                $dueDate = (new DateTime('now', new DateTimeZone($userTimezone ?: 'UTC')))->format('Y-m-d');
+            } catch (\Exception $e) {
+                $dueDate = date('Y-m-d');
+            }
+        }
         $reminderTime = null;
         if ($dueDate) {
             $reminderTime = $this->computeReminderTimeUtc($dueDate, $dueTime, $reminderOffset, $userTimezone);
         }
 
         $stmt = $this->db->prepare("
-            INSERT INTO tasks (user_id, category_id, title, description, priority, due_date, due_time, reminder_time, reminder_sent)
-            VALUES (:user_id, :category_id, :title, :description, :priority, :due_date, :due_time, :reminder_time, 0)
+            INSERT INTO tasks (user_id, category_id, title, description, priority, is_pinned, recurrence, due_date, due_time, reminder_time, reminder_sent)
+            VALUES (:user_id, :category_id, :title, :description, :priority, :is_pinned, :recurrence, :due_date, :due_time, :reminder_time, 0)
         ");
 
         $executed = $stmt->execute([
@@ -94,6 +104,8 @@ class Task {
             'title'         => $title,
             'description'   => $description ?: null,
             'priority'      => $priority,
+            'is_pinned'     => $isPinned,
+            'recurrence'    => $recurrence,
             'due_date'      => $dueDate,
             'due_time'      => $dueTime ?: null,
             'reminder_time' => $reminderTime
@@ -142,6 +154,9 @@ class Task {
         $dueDate        = !empty($data['due_date']) ? $data['due_date'] : null;
         $dueTime        = !empty($data['due_time']) ? trim($data['due_time']) : null;
         $reminderOffset = isset($data['reminder_offset']) ? (int)$data['reminder_offset'] : 0;
+        $recurrence     = in_array($data['recurrence'] ?? 'none', ['none', 'daily', 'weekly', 'monthly'], true)
+            ? $data['recurrence'] : 'none';
+        $isPinned       = !empty($data['is_pinned']) ? 1 : 0;
 
         if (empty($title)) {
             return ['success' => false, 'message' => 'Task title is required.'];
@@ -153,6 +168,13 @@ class Task {
 
         // Recompute reminder time
         $userTimezone = $this->getUserTimezone($userId);
+        if (empty($dueDate) && !empty($dueTime)) {
+            try {
+                $dueDate = (new DateTime('now', new DateTimeZone($userTimezone ?: 'UTC')))->format('Y-m-d');
+            } catch (\Exception $e) {
+                $dueDate = date('Y-m-d');
+            }
+        }
         $reminderTime = null;
         if ($dueDate) {
             $reminderTime = $this->computeReminderTimeUtc($dueDate, $dueTime, $reminderOffset, $userTimezone);
@@ -164,6 +186,7 @@ class Task {
                 title         = :title,
                 description   = :description,
                 priority      = :priority,
+                recurrence    = :recurrence,
                 due_date      = :due_date,
                 due_time      = :due_time,
                 reminder_time = :reminder_time,
@@ -176,6 +199,7 @@ class Task {
             'title'         => $title,
             'description'   => $description ?: null,
             'priority'      => $priority,
+            'recurrence'    => $recurrence,
             'due_date'      => $dueDate,
             'due_time'      => $dueTime ?: null,
             'reminder_time' => $reminderTime,
@@ -224,15 +248,63 @@ class Task {
         ]);
 
         if ($executed) {
+            $nextCreated = false;
+            $recurrence = $task['recurrence'] ?? 'none';
+            if ($newStatus === 1 && in_array($recurrence, ['daily', 'weekly', 'monthly'], true)) {
+                $userTz = $this->getUserTimezone($userId);
+                try {
+                    $tzObj = new DateTimeZone($userTz ?: 'UTC');
+                } catch (\Exception $e) {
+                    $tzObj = new DateTimeZone('UTC');
+                }
+                $baseDate = !empty($task['due_date'])
+                    ? new DateTime($task['due_date'], $tzObj)
+                    : new DateTime('today', $tzObj);
+                $interval = match ($recurrence) {
+                    'daily'   => '+1 day',
+                    'weekly'  => '+1 week',
+                    'monthly' => '+1 month',
+                };
+                $baseDate->modify($interval);
+                $created = $this->create($userId, [
+                    'title'       => $task['title'],
+                    'description' => $task['description'] ?? '',
+                    'category_id' => $task['category_id'],
+                    'priority'    => $task['priority'],
+                    'is_pinned'   => !empty($task['is_pinned']),
+                    'recurrence'  => $recurrence,
+                    'due_date'    => $baseDate->format('Y-m-d'),
+                    'due_time'    => $task['due_time'] ?? null,
+                ]);
+                $nextCreated = !empty($created['success']);
+            }
+
             return [
                 'success'      => true,
                 'is_completed' => (bool)$newStatus,
                 'completed_at' => $completedAt,
+                'next_created' => $nextCreated,
                 'message'      => $newStatus ? 'Task marked as completed.' : 'Task marked as pending.'
             ];
         }
 
         return ['success' => false, 'message' => 'Failed to update status.'];
+    }
+
+    /**
+     * Toggle pinned/starred status of a task
+     */
+    public function togglePin(int $taskId, int $userId): array {
+        $task = $this->findById($taskId, $userId);
+        if (!$task) {
+            return ['success' => false, 'message' => 'Task not found.'];
+        }
+        $newPin = !empty($task['is_pinned']) ? 0 : 1;
+        $stmt = $this->db->prepare("UPDATE tasks SET is_pinned = :pinned WHERE id = :id AND user_id = :user_id");
+        $ok = $stmt->execute(['pinned' => $newPin, 'id' => $taskId, 'user_id' => $userId]);
+        return $ok
+            ? ['success' => true, 'is_pinned' => (bool)$newPin]
+            : ['success' => false, 'message' => 'Failed to update pin status.'];
     }
 
     /**
@@ -327,8 +399,9 @@ class Task {
 
         // Search by title or description
         if (!empty($search)) {
-            $where[] = "(t.title LIKE :search OR t.description LIKE :search)";
-            $params['search'] = '%' . $search . '%';
+            $where[] = "(t.title LIKE :search_title OR t.description LIKE :search_desc)";
+            $params['search_title'] = '%' . $search . '%';
+            $params['search_desc'] = '%' . $search . '%';
         }
 
         // Filter by category
@@ -360,12 +433,12 @@ class Task {
         $total = (int)$countStmt->fetchColumn();
         $totalPages = (int)ceil($total / $perPage);
 
-        // Determine sort order
+        // Determine sort order (pinned tasks stay at top among active tasks)
         $orderBy = match ($sort) {
-            'due_asc'  => "t.is_completed ASC, CASE WHEN t.due_date IS NULL THEN 1 ELSE 0 END, t.due_date ASC, t.due_time ASC, t.id DESC",
-            'priority' => "t.is_completed ASC, FIELD(t.priority, 'high', 'medium', 'low'), t.id DESC",
-            'newest'   => "t.created_at DESC, t.id DESC",
-            default    => "t.is_completed ASC, FIELD(t.priority, 'high', 'medium', 'low'), CASE WHEN t.due_date IS NULL THEN 1 ELSE 0 END, t.due_date ASC, t.due_time ASC, t.id DESC"
+            'due_asc'  => "t.is_completed ASC, t.is_pinned DESC, CASE WHEN t.due_date IS NULL THEN 1 ELSE 0 END, t.due_date ASC, t.due_time ASC, t.id DESC",
+            'priority' => "t.is_completed ASC, t.is_pinned DESC, FIELD(t.priority, 'high', 'medium', 'low'), t.id DESC",
+            'newest'   => "t.is_completed ASC, t.is_pinned DESC, t.created_at DESC, t.id DESC",
+            default    => "t.is_completed ASC, t.is_pinned DESC, FIELD(t.priority, 'high', 'medium', 'low'), CASE WHEN t.due_date IS NULL THEN 1 ELSE 0 END, t.due_date ASC, t.due_time ASC, t.id DESC"
         };
 
         // Fetch current page data
@@ -555,5 +628,77 @@ class Task {
         $stmt = $this->db->prepare("DELETE FROM subtasks WHERE id = :id AND user_id = :user_id");
         $stmt->execute(['id' => $subtaskId, 'user_id' => $userId]);
         return $stmt->rowCount() > 0;
+    }
+
+    /**
+     * Get 7-day completion activity & current consecutive completion streak
+     */
+    public function getActivityStats(int $userId, string $userTimezone = 'UTC'): array {
+        try {
+            $tz = new DateTimeZone($userTimezone ?: 'UTC');
+        } catch (\Exception $e) {
+            $tz = new DateTimeZone('UTC');
+        }
+        $serverTz = new DateTimeZone(date_default_timezone_get() ?: 'UTC');
+
+        $stmt = $this->db->prepare("
+            SELECT completed_at
+            FROM tasks
+            WHERE user_id = :user_id
+              AND is_completed = 1
+              AND completed_at IS NOT NULL
+              AND completed_at >= DATE_SUB(NOW(), INTERVAL 35 DAY)
+        ");
+        $stmt->execute(['user_id' => $userId]);
+        $rows = $stmt->fetchAll();
+
+        $countsByDate = [];
+        foreach ($rows as $row) {
+            try {
+                $dt = new DateTime($row['completed_at'], $serverTz);
+                $dt->setTimezone($tz);
+                $dStr = $dt->format('Y-m-d');
+                $countsByDate[$dStr] = ($countsByDate[$dStr] ?? 0) + 1;
+            } catch (\Exception $e) {
+                continue;
+            }
+        }
+
+        $today = new DateTime('now', $tz);
+        $days = [];
+        $maxCount = 1;
+        for ($i = 6; $i >= 0; $i--) {
+            $d = (clone $today)->modify("-{$i} days");
+            $key = $d->format('Y-m-d');
+            $c = $countsByDate[$key] ?? 0;
+            if ($c > $maxCount) $maxCount = $c;
+            $days[] = [
+                'date'  => $key,
+                'label' => $d->format('D'),
+                'count' => $c
+            ];
+        }
+
+        // Compute streak ending today (or yesterday if nothing completed yet today)
+        $streak = 0;
+        $cursor = clone $today;
+        if (empty($countsByDate[$cursor->format('Y-m-d')])) {
+            $cursor->modify('-1 day');
+        }
+        for ($i = 0; $i < 35; $i++) {
+            $key = $cursor->format('Y-m-d');
+            if (!empty($countsByDate[$key])) {
+                $streak++;
+                $cursor->modify('-1 day');
+            } else {
+                break;
+            }
+        }
+
+        return [
+            'streak'   => $streak,
+            'maxCount' => $maxCount,
+            'days'     => $days
+        ];
     }
 }
