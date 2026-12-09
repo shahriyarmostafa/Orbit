@@ -100,7 +100,7 @@ class User {
         ]);
         $user = $stmt->fetch();
 
-        if (!$user || !password_verify($password, $user['password_hash'])) {
+        if (!$user || empty($user['password_hash']) || !password_verify($password, $user['password_hash'])) {
             return ['success' => false, 'message' => 'Invalid username/email or password.'];
         }
 

@@ -10,7 +10,7 @@ require_once __DIR__ . '/helpers/auth.php';
 requireGuest();
 
 // Check if credentials are still placeholders
-if (GOOGLE_CLIENT_ID === 'YOUR_GOOGLE_CLIENT_ID_HERE' || empty(GOOGLE_CLIENT_ID)) {
+if (in_array(GOOGLE_CLIENT_ID, ['', 'YOUR_GOOGLE_CLIENT_ID', 'YOUR_GOOGLE_CLIENT_ID_HERE'], true)) {
     // Show friendly configuration screen
     ?>
     <!DOCTYPE html>

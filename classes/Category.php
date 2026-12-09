@@ -42,6 +42,10 @@ class Category {
     public function create(int $userId, string $name, string $color = 'secondary'): array {
         $name = trim($name);
         $color = trim($color);
+        $allowedColors = ['primary', 'secondary', 'success', 'danger', 'warning', 'info'];
+        if (!in_array($color, $allowedColors, true)) {
+            $color = 'secondary';
+        }
 
         if (empty($name)) {
             return ['success' => false, 'message' => 'Category name cannot be empty.'];

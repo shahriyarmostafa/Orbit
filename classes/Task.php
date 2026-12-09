@@ -43,6 +43,29 @@ class Task {
     }
 
     /**
+     * Derive preset reminder offset (in minutes before due time) from saved reminder_time
+     */
+    private function computeReminderOffsetMinutes(array $task, string $userTimezone): ?int {
+        if (empty($task['due_date']) || empty($task['reminder_time'])) {
+            return null;
+        }
+
+        try {
+            $userTz = new DateTimeZone($userTimezone ?: 'UTC');
+            $utcTz  = new DateTimeZone('UTC');
+            $timePart = !empty($task['due_time']) ? substr($task['due_time'], 0, 5) : '09:00';
+
+            $dueDt = new DateTime($task['due_date'] . ' ' . $timePart . ':00', $userTz);
+            $remDt = new DateTime($task['reminder_time'], $utcTz);
+
+            $diffMin = max(0, (int)round(($dueDt->getTimestamp() - $remDt->getTimestamp()) / 60));
+            return in_array($diffMin, [0, 5, 15, 30, 60], true) ? $diffMin : 0;
+        } catch (\Exception $e) {
+            return null;
+        }
+    }
+
+    /**
      * Helper to fetch user's saved timezone
      */
     private function getUserTimezone(int $userId): string {
@@ -66,7 +89,8 @@ class Task {
         $priority       = in_array($data['priority'] ?? '', ['low', 'medium', 'high']) ? $data['priority'] : 'medium';
         $dueDate        = !empty($data['due_date']) ? $data['due_date'] : null;
         $dueTime        = !empty($data['due_time']) ? trim($data['due_time']) : null;
-        $reminderOffset = isset($data['reminder_offset']) ? (int)$data['reminder_offset'] : 0;
+        $hasReminder    = isset($data['reminder_offset']) && $data['reminder_offset'] !== '' && $data['reminder_offset'] !== null;
+        $reminderOffset = $hasReminder ? max(0, (int)$data['reminder_offset']) : null;
         $recurrence     = in_array($data['recurrence'] ?? 'none', ['none', 'daily', 'weekly', 'monthly'], true)
             ? $data['recurrence'] : 'none';
         $isPinned       = !empty($data['is_pinned']) ? 1 : 0;
@@ -79,7 +103,7 @@ class Task {
             return ['success' => false, 'message' => 'Title cannot exceed 255 characters.'];
         }
 
-        // Calculate UTC reminder trigger time if due date is specified
+        // Calculate UTC reminder trigger time if due date and reminder offset are specified
         $userTimezone = $this->getUserTimezone($userId);
         if (empty($dueDate) && !empty($dueTime)) {
             try {
@@ -89,7 +113,7 @@ class Task {
             }
         }
         $reminderTime = null;
-        if ($dueDate) {
+        if ($dueDate && $reminderOffset !== null) {
             $reminderTime = $this->computeReminderTimeUtc($dueDate, $dueTime, $reminderOffset, $userTimezone);
         }
 
@@ -135,6 +159,9 @@ class Task {
         ");
         $stmt->execute(['task_id' => $taskId, 'user_id' => $userId]);
         $task = $stmt->fetch();
+        if ($task) {
+            $task['reminder_offset'] = $this->computeReminderOffsetMinutes($task, $this->getUserTimezone($userId));
+        }
         return $task ?: null;
     }
 
@@ -153,10 +180,10 @@ class Task {
         $priority       = in_array($data['priority'] ?? '', ['low', 'medium', 'high']) ? $data['priority'] : 'medium';
         $dueDate        = !empty($data['due_date']) ? $data['due_date'] : null;
         $dueTime        = !empty($data['due_time']) ? trim($data['due_time']) : null;
-        $reminderOffset = isset($data['reminder_offset']) ? (int)$data['reminder_offset'] : 0;
+        $hasReminder    = isset($data['reminder_offset']) && $data['reminder_offset'] !== '' && $data['reminder_offset'] !== null;
+        $reminderOffset = $hasReminder ? max(0, (int)$data['reminder_offset']) : null;
         $recurrence     = in_array($data['recurrence'] ?? 'none', ['none', 'daily', 'weekly', 'monthly'], true)
             ? $data['recurrence'] : 'none';
-        $isPinned       = !empty($data['is_pinned']) ? 1 : 0;
 
         if (empty($title)) {
             return ['success' => false, 'message' => 'Task title is required.'];
@@ -176,7 +203,7 @@ class Task {
             }
         }
         $reminderTime = null;
-        if ($dueDate) {
+        if ($dueDate && $reminderOffset !== null) {
             $reminderTime = $this->computeReminderTimeUtc($dueDate, $dueTime, $reminderOffset, $userTimezone);
         }
 
@@ -190,7 +217,8 @@ class Task {
                 due_date      = :due_date,
                 due_time      = :due_time,
                 reminder_time = :reminder_time,
-                reminder_sent = 0
+                reminder_sent = 0,
+                snoozed_until = NULL
             WHERE id = :task_id AND user_id = :user_id
         ");
 
@@ -267,14 +295,15 @@ class Task {
                 };
                 $baseDate->modify($interval);
                 $created = $this->create($userId, [
-                    'title'       => $task['title'],
-                    'description' => $task['description'] ?? '',
-                    'category_id' => $task['category_id'],
-                    'priority'    => $task['priority'],
-                    'is_pinned'   => !empty($task['is_pinned']),
-                    'recurrence'  => $recurrence,
-                    'due_date'    => $baseDate->format('Y-m-d'),
-                    'due_time'    => $task['due_time'] ?? null,
+                    'title'           => $task['title'],
+                    'description'     => $task['description'] ?? '',
+                    'category_id'     => $task['category_id'],
+                    'priority'        => $task['priority'],
+                    'is_pinned'       => !empty($task['is_pinned']),
+                    'recurrence'      => $recurrence,
+                    'due_date'        => $baseDate->format('Y-m-d'),
+                    'due_time'        => $task['due_time'] ?? null,
+                    'reminder_offset' => $this->computeReminderOffsetMinutes($task, $userTz),
                 ]);
                 $nextCreated = !empty($created['success']);
             }
@@ -343,19 +372,22 @@ class Task {
      * Snooze an alarm for specified minutes
      */
     public function snoozeTask(int $taskId, int $userId, int $minutes = 5): array {
-        $minutes = in_array($minutes, [5, 10, 15, 30]) ? $minutes : 5;
+        $minutes = in_array($minutes, [5, 10, 15, 30], true) ? $minutes : 5;
+        $snoozedUntil = (new DateTime('now', new DateTimeZone('UTC')))
+            ->modify("+{$minutes} minutes")
+            ->format('Y-m-d H:i:s');
 
         $stmt = $this->db->prepare("
             UPDATE tasks
-            SET snoozed_until = DATE_ADD(UTC_TIMESTAMP(), INTERVAL :minutes MINUTE),
+            SET snoozed_until = :snoozed_until,
                 reminder_sent = 0
             WHERE id = :task_id AND user_id = :user_id
         ");
 
         $executed = $stmt->execute([
-            'minutes' => $minutes,
-            'task_id' => $taskId,
-            'user_id' => $userId
+            'snoozed_until' => $snoozedUntil,
+            'task_id'       => $taskId,
+            'user_id'       => $userId
         ]);
 
         if ($executed) {
@@ -380,7 +412,8 @@ class Task {
         ?int $categoryId = null,
         string $status = 'all',
         string $sort = 'default',
-        string $userTimezone = 'UTC'
+        string $userTimezone = 'UTC',
+        string $priority = ''
     ): array {
         $page = max(1, $page);
         $perPage = max(1, $perPage);
@@ -408,6 +441,12 @@ class Task {
         if (!empty($categoryId)) {
             $where[] = "t.category_id = :category_id";
             $params['category_id'] = $categoryId;
+        }
+
+        // Filter by priority
+        if (in_array($priority, ['low', 'medium', 'high'], true)) {
+            $where[] = "t.priority = :priority";
+            $params['priority'] = $priority;
         }
 
         // Filter by view status (all, completed, pending, today, overdue)

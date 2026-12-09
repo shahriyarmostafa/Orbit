@@ -33,8 +33,13 @@ class Database {
             try {
                 self::$instance = new PDO($dsn, DB_USER, DB_PASS, $options);
             } catch (PDOException $e) {
-                // In production, avoid echoing detailed connection errors
-                die("Database connection failed: " . htmlspecialchars($e->getMessage()));
+                error_log('Orbit DB connection failed: ' . $e->getMessage());
+                $host = $_SERVER['HTTP_HOST'] ?? '';
+                $isLocal = $host === '' || str_starts_with($host, 'localhost') || str_starts_with($host, '127.0.0.1');
+                if ($isLocal) {
+                    die("Database connection failed: " . htmlspecialchars($e->getMessage()));
+                }
+                die("Database connection failed. Please try again later.");
             }
         }
 

@@ -51,7 +51,7 @@ switch ($action) {
         $result = $taskModel->toggleComplete($taskId, $userId);
         // Also include updated stats in the response so UI can update dynamically!
         if ($result['success']) {
-            $result['stats'] = $taskModel->getStats($userId);
+            $result['stats'] = $taskModel->getStats($userId, getUserTimezone());
         }
         echo json_encode($result);
         break;
@@ -126,7 +126,7 @@ switch ($action) {
             echo json_encode([
                 'success' => true,
                 'message' => 'Task deleted successfully.',
-                'stats'   => $taskModel->getStats($userId)
+                'stats'   => $taskModel->getStats($userId, getUserTimezone())
             ]);
         } else {
             echo json_encode(['success' => false, 'message' => 'Failed to delete task or access denied.']);
@@ -213,8 +213,9 @@ switch ($action) {
             echo json_encode(['success' => false, 'message' => 'Invalid task ID.']);
             exit;
         }
-        $success = $taskModel->snoozeTask($taskId, $userId, $minutes);
-        echo json_encode(['success' => $success, 'snoozed_minutes' => $minutes]);
+        $result = $taskModel->snoozeTask($taskId, $userId, $minutes);
+        $result['snoozed_minutes'] = $minutes;
+        echo json_encode($result);
         break;
 
     case 'set_timezone':

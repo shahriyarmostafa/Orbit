@@ -84,6 +84,7 @@ async function refreshDashboardContent(url = window.location.href) {
         if (savedGrad && AVATAR_GRADIENTS[savedGrad]) {
             setAvatarGradient(savedGrad, false);
         }
+        if (typeof updateTaskCountdowns === 'function') updateTaskCountdowns();
     } catch (err) {
         console.warn('In-place refresh fallback:', err);
         window.location.href = url;
@@ -640,10 +641,12 @@ async function openEditTask(taskId) {
             document.getElementById('taskRecurrence').value = t.recurrence || 'none';
             document.getElementById('taskDueDate').value = t.due_date || '';
             document.getElementById('taskDueTime').value = t.due_time || '';
-            document.getElementById('taskReminderOffset').value = (t.reminder_time !== null && t.reminder_time !== '') ? '' : '';
+            const offsetVal = (t.reminder_offset !== null && t.reminder_offset !== undefined && t.reminder_offset !== '')
+                ? String(t.reminder_offset)
+                : '';
+            document.getElementById('taskReminderOffset').value = offsetVal;
             const alarmEl = document.getElementById('taskAlarmMode');
             if (alarmEl) alarmEl.checked = getTaskAlarmFlag(t.id);
-            // Reminder offset can't be reverse-computed easily — just leave blank on edit
             document.getElementById('subtasksSection').classList.remove('d-none');
             renderSubtasks(t.subtasks || []);
             if (window.syncLiquidSelects) window.syncLiquidSelects();
@@ -1495,7 +1498,10 @@ document.querySelectorAll('.modal-content.glass-card').forEach(el => {
         }
     });
 
-    // Pin / Star Task (Optimistic UI + Live Refresh)
+    window.syncLiquidTimes = () => syncList.forEach(fn => fn());
+})();
+
+// Pin / Star Task (Optimistic UI + Live Refresh)
 async function togglePinTask(taskId, btn) {
     const wasPinned = btn?.classList.contains('is-pinned');
     if (btn) {
@@ -1661,9 +1667,6 @@ function closeFocusTimer() {
     focusState.running = false;
     document.getElementById('focusTimerWidget')?.classList.add('d-none');
 }
-
-window.syncLiquidTimes = () => syncList.forEach(fn => fn());
-})();
 
 // Quick-Add Inline Task Creation
 async function handleQuickAdd(event) {

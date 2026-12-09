@@ -40,14 +40,16 @@ if (empty($code)) {
  * Universal HTTP request helper supporting both cURL and native stream context fallback
  */
 function sendHttpRequest(string $url, string $method = 'GET', array $params = [], array $headers = []): ?string {
+    $verifySsl = str_starts_with(BASE_URL, 'https://') || file_exists('/etc/ssl/certs/ca-certificates.crt');
+
     if (function_exists('curl_init')) {
         $ch = curl_init();
         $options = [
             CURLOPT_URL            => $url,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_TIMEOUT        => 15,
-            CURLOPT_SSL_VERIFYPEER => false,
-            CURLOPT_SSL_VERIFYHOST => false
+            CURLOPT_SSL_VERIFYPEER => $verifySsl,
+            CURLOPT_SSL_VERIFYHOST => $verifySsl ? 2 : 0
         ];
 
         if ($method === 'POST') {
@@ -91,8 +93,8 @@ function sendHttpRequest(string $url, string $method = 'GET', array $params = []
             'ignore_errors' => true
         ],
         'ssl' => [
-            'verify_peer'      => false,
-            'verify_peer_name' => false
+            'verify_peer'      => $verifySsl,
+            'verify_peer_name' => $verifySsl
         ]
     ]);
 

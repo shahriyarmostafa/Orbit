@@ -39,15 +39,10 @@ $priority = in_array($_GET['priority'] ?? '', ['low', 'medium', 'high']) ? $_GET
 $sort = in_array($_GET['sort'] ?? '', ['default', 'due_asc', 'priority', 'newest']) ? $_GET['sort'] : 'default';
 
 // Fetch paginated tasks (10 items per page)
-$taskData = $taskModel->getPaginated($userId, $page, 10, $search, $categoryId, $status, $sort, $userTz);
+$taskData = $taskModel->getPaginated($userId, $page, 10, $search, $categoryId, $status, $sort, $userTz, $priority);
 $tasks = $taskData['tasks'];
 $totalTasks = $taskData['total'];
 $totalPages = $taskData['totalPages'];
-
-// Filter by priority if set in query
-if (!empty($priority)) {
-    $tasks = array_values(array_filter($tasks, fn($t) => $t['priority'] === $priority));
-}
 
 // Find active category name for header
 $activeCategoryName = 'All Categories';
