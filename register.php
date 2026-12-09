@@ -41,6 +41,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Create Account &bull; Orbit</title>
+    <meta name="description" content="Orbit — Personal task manager with smart reminders, focus timer, recurring tasks, and glassmorphism themes.">
+    <meta name="theme-color" content="#050814">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Orbit">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/svg+xml" href="assets/icons/orbit.svg">
+    <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -165,8 +173,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         .glass-card {
             background: rgba(18, 25, 48, 0.48);
-            backdrop-filter: blur(48px) saturate(210%);
-            -webkit-backdrop-filter: blur(48px) saturate(210%);
+            backdrop-filter: blur(24px) saturate(185%);
+            -webkit-backdrop-filter: blur(24px) saturate(185%);
             border: 1px solid rgba(255, 255, 255, 0.14);
             border-radius: 28px;
             padding: 2.5rem 2.25rem;
@@ -249,8 +257,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             width: 100%;
             padding: 0.82rem 1rem 0.82rem 2.85rem;
             background: rgba(15, 21, 42, 0.55);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
             border: 1px solid rgba(255, 255, 255, 0.12);
             border-radius: 16px;
             box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
