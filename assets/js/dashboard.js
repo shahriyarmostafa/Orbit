@@ -316,12 +316,16 @@ async function handleTestDesktopNotif(btn) {
 
 syncDesktopNotifBadge();
 
+const revealedEyeBtns = new Set();
+
 function toggleSecurityPassword(inputId, btn) {
     const input = document.getElementById(inputId);
     if (!input || !btn) return;
     const showing = input.type === 'password';
     input.type = showing ? 'text' : 'password';
     btn.classList.toggle('is-revealed', showing);
+    if (showing) revealedEyeBtns.add(btn);
+    else revealedEyeBtns.delete(btn);
 
     if (!showing) {
         const pupil = btn.querySelector('.pw-eye-pupil');
@@ -344,9 +348,12 @@ function toggleSecurityPassword(inputId, btn) {
 
 // Track cursor with open eyeballs only when show-password is active
 document.addEventListener('mousemove', (e) => {
-    const openEyes = document.querySelectorAll('.pw-eye-btn.is-revealed');
-    if (!openEyes.length) return;
-    openEyes.forEach(btn => {
+    if (revealedEyeBtns.size === 0) return;
+    revealedEyeBtns.forEach(btn => {
+        if (!btn.isConnected) {
+            revealedEyeBtns.delete(btn);
+            return;
+        }
         const pupil = btn.querySelector('.pw-eye-pupil');
         if (!pupil) return;
         const rect = btn.getBoundingClientRect();
@@ -1550,17 +1557,23 @@ function updateTaskCountdowns() {
         else if (m > 0) fmt = `${m}m ${String(s).padStart(2, '0')}s`;
         else fmt = `${s}s`;
 
-        if (diff < 0) {
-            pill.classList.add('is-overdue');
-            textEl.textContent = `Overdue · ${fmt}`;
-        } else {
-            pill.classList.remove('is-overdue');
-            textEl.textContent = `${fmt} left`;
+        const isOverdue = diff < 0;
+        if (isOverdue !== pill.classList.contains('is-overdue')) {
+            pill.classList.toggle('is-overdue', isOverdue);
+        }
+        const nextText = isOverdue ? `Overdue · ${fmt}` : `${fmt} left`;
+        if (textEl.textContent !== nextText) {
+            textEl.textContent = nextText;
         }
     });
 }
 updateTaskCountdowns();
-setInterval(updateTaskCountdowns, 1000);
+setInterval(() => {
+    if (!document.hidden) updateTaskCountdowns();
+}, 1000);
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) updateTaskCountdowns();
+});
 
 // Auto-sync browser timezone if account is still on default UTC
 (function autoSyncDefaultTimezone() {
@@ -1727,9 +1740,12 @@ document.querySelectorAll('.app-sidebar [data-bs-toggle="modal"]').forEach(el =>
 // Smooth Text Materialize Engine (characters fade/glide in & out inside text inputs)
 (function initSmoothTyping() {
     const inputs = document.querySelectorAll('input.search-input-custom[type="text"], input.search-input-custom:not([type])');
+    if (!inputs.length) return;
+
+    const smoothInputRenderers = new WeakMap();
+    const syncStyleCallbacks = [];
 
     inputs.forEach(input => {
-        // Skip if already inside .search-box-wrap? Keep .search-box-wrap icon on top (z-index: 2)
         const wrap = document.createElement('div');
         wrap.className = 'fluid-text-wrap';
         input.parentNode.insertBefore(wrap, input);
@@ -1748,9 +1764,10 @@ document.querySelectorAll('.app-sidebar [data-bs-toggle="modal"]').forEach(el =>
             mirror.style.font = cs.font;
             mirror.style.letterSpacing = cs.letterSpacing;
         }
+        syncMirrorStyle();
+        syncStyleCallbacks.push(syncMirrorStyle);
 
         function renderText(nextText, animate = true) {
-            syncMirrorStyle();
             const hasSelection = (input.selectionStart !== input.selectionEnd);
             const overflows = input.scrollWidth > input.clientWidth + 2;
 
@@ -1808,12 +1825,10 @@ document.querySelectorAll('.app-sidebar [data-bs-toggle="modal"]').forEach(el =>
         }
 
         renderText(input.value || '', false);
+        smoothInputRenderers.set(input, () => renderText(input.value, false));
 
         input.addEventListener('input', () => renderText(input.value, true));
-        input.addEventListener('scroll', () => { mirror.scrollLeft = input.scrollLeft; });
-        document.addEventListener('selectionchange', () => {
-            if (document.activeElement === input) renderText(input.value, false);
-        });
+        input.addEventListener('scroll', () => { mirror.scrollLeft = input.scrollLeft; }, { passive: true });
 
         // Keep mirror synced when JS sets input.value (e.g. openEditTask / prepareCreateTask)
         const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
@@ -1825,6 +1840,15 @@ document.querySelectorAll('.app-sidebar [data-bs-toggle="modal"]').forEach(el =>
             }
         });
     });
+
+    document.addEventListener('selectionchange', () => {
+        const renderer = smoothInputRenderers.get(document.activeElement);
+        if (renderer) renderer();
+    });
+
+    window.addEventListener('resize', () => {
+        syncStyleCallbacks.forEach(fn => fn());
+    }, { passive: true });
 })();
 
 // Global Tactile Press Feedback for Every Button & Interactive Control

@@ -427,8 +427,12 @@
             .replace(/"/g, '&quot;');
     }
 
+    let isCheckingReminders = false;
+
     // Poll backend for due reminders
     async function checkReminders() {
+        if (isCheckingReminders) return;
+        isCheckingReminders = true;
         try {
             const res = await fetch('api/tasks.php?action=get_reminders');
             if (!res.ok) return;
@@ -457,6 +461,8 @@
             }
         } catch (err) {
             // Silently ignore network dropouts during background polling
+        } finally {
+            isCheckingReminders = false;
         }
     }
 
@@ -487,8 +493,10 @@
     // Check immediately on page load
     checkReminders();
 
-    // Poll every 3 seconds for prompt alarm firing
-    setInterval(checkReminders, 3000);
+    // Poll every 15 seconds while tab is visible (visibilitychange checks immediately on return)
+    setInterval(() => {
+        if (!document.hidden) checkReminders();
+    }, 15000);
 
     // Check immediately when user re-focuses or switches back to tab
     document.addEventListener('visibilitychange', () => {
