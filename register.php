@@ -17,7 +17,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $confirm  = $_POST['confirm_password'] ?? '';
         $timezone = $_POST['timezone'] ?? 'UTC';
 
-        // Validate timezone string
         try { new DateTimeZone($timezone); } catch (\Exception $e) { $timezone = 'UTC'; }
 
         if ($password !== $confirm) {
@@ -85,7 +84,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             padding: 2rem 1.25rem;
         }
 
-        /* Ambient Glowing Background Orbs */
         .ambient-glow {
             position: fixed;
             border-radius: 50%;
@@ -136,14 +134,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             100% { transform: translate(-50%, -50%) scale(1.2); opacity: 0.32; }
         }
 
-        /* Subtle Grid Pattern */
         .grid-overlay {
             position: fixed;
             top: 0;
             left: 0;
             width: 100vw;
             height: 100vh;
-            background-image: 
+            background-image:
                 linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
                 linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
             background-size: 40px 40px;
@@ -151,7 +148,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             pointer-events: none;
         }
 
-        /* Glassmorphism Auth Card */
         .auth-container {
             position: relative;
             z-index: 2;
@@ -178,7 +174,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             border: 1px solid rgba(255, 255, 255, 0.14);
             border-radius: 28px;
             padding: 2.5rem 2.25rem;
-            box-shadow: 
+            box-shadow:
                 inset 0 1px 0 0 rgba(255, 255, 255, 0.24),
                 0 25px 60px rgba(0, 0, 0, 0.48);
             color: #f8fafc;
@@ -199,7 +195,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             z-index: 1;
         }
 
-        /* Orbit Logo & Brand */
         .brand-badge {
             width: 58px;
             height: 58px;
@@ -235,7 +230,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             100% { transform: rotate(360deg); opacity: 0.5; }
         }
 
-        /* Modern Form Inputs */
         .input-group-custom {
             position: relative;
             margin-bottom: 1.15rem;
@@ -301,7 +295,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             color: #cbd5e1;
         }
 
-        /* Fluid Animated Submit Button */
         .btn-orbit-primary {
             width: 100%;
             padding: 0.9rem;
@@ -348,7 +341,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             transform: translateY(0);
         }
 
-        /* Shake animation for errors */
         .error-shake {
             animation: shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
         }
@@ -395,7 +387,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </head>
 <body>
 
-    <!-- Ambient Floating Orbs -->
     <div class="ambient-glow glow-1"></div>
     <div class="glow-2 ambient-glow"></div>
     <div class="glow-3 ambient-glow"></div>
@@ -406,8 +397,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <button type="button" class="auth-theme-toggle" id="authThemeToggle" title="Toggle Dark/Light Mode" aria-label="Toggle Theme">
                 <i class="bi bi-moon-stars-fill" id="authThemeIcon"></i>
             </button>
-            
-            <!-- Branding Header -->
+
             <div class="text-center mb-4">
                 <div class="brand-badge">
                     <i class="bi bi-disc"></i>
@@ -416,7 +406,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <p class="text-secondary small mb-0">Join Orbit and organize your productivity</p>
             </div>
 
-            <!-- Error Feedback -->
             <?php if (!empty($error)): ?>
                 <div class="alert alert-custom-danger error-shake mb-4 d-flex align-items-center gap-2" role="alert">
                     <i class="bi bi-exclamation-triangle-fill fs-6 text-danger"></i>
@@ -424,7 +413,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
             <?php endif; ?>
 
-            <!-- Success Feedback -->
             <?php if (!empty($success)): ?>
                 <div class="alert alert-custom-success mb-4" role="alert">
                     <div class="d-flex align-items-center gap-2 mb-1">
@@ -439,56 +427,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
             <?php endif; ?>
 
-            <!-- Registration Form -->
             <form method="POST" action="register.php" autocomplete="off" id="registerForm">
-                
-                <!-- Username Input -->
+
                 <div class="mb-3">
                     <label for="username" class="form-label small fw-semibold text-light mb-2">Username</label>
                     <div class="input-group-custom">
                         <i class="bi bi-person input-icon"></i>
-                        <input 
-                            type="text" 
-                            class="form-control-custom" 
-                            id="username" 
-                            name="username" 
+                        <input
+                            type="text"
+                            class="form-control-custom"
+                            id="username"
+                            name="username"
                             placeholder="Choose a username"
                             minlength="3"
                             maxlength="50"
-                            required 
+                            required
                             autofocus
                             value="<?= htmlspecialchars($_POST['username'] ?? '') ?>"
                         >
                     </div>
                 </div>
 
-                <!-- Email Input -->
                 <div class="mb-3">
                     <label for="email" class="form-label small fw-semibold text-light mb-2">Email Address</label>
                     <div class="input-group-custom">
                         <i class="bi bi-envelope input-icon"></i>
-                        <input 
-                            type="email" 
-                            class="form-control-custom" 
-                            id="email" 
-                            name="email" 
+                        <input
+                            type="email"
+                            class="form-control-custom"
+                            id="email"
+                            name="email"
                             placeholder="name@example.com"
-                            required 
+                            required
                             value="<?= htmlspecialchars($_POST['email'] ?? '') ?>"
                         >
                     </div>
                 </div>
 
-                <!-- Password Input -->
                 <div class="mb-3">
                     <label for="password" class="form-label small fw-semibold text-light mb-2">Password</label>
                     <div class="input-group-custom">
                         <i class="bi bi-shield-lock input-icon"></i>
-                        <input 
-                            type="password" 
-                            class="form-control-custom" 
-                            id="password" 
-                            name="password" 
+                        <input
+                            type="password"
+                            class="form-control-custom"
+                            id="password"
+                            name="password"
                             placeholder="At least 6 characters"
                             minlength="6"
                             required
@@ -499,16 +483,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </div>
                 </div>
 
-                <!-- Confirm Password Input -->
                 <div class="mb-4">
                     <label for="confirm_password" class="form-label small fw-semibold text-light mb-2">Confirm Password</label>
                     <div class="input-group-custom">
                         <i class="bi bi-shield-check input-icon"></i>
-                        <input 
-                            type="password" 
-                            class="form-control-custom" 
-                            id="confirm_password" 
-                            name="confirm_password" 
+                        <input
+                            type="password"
+                            class="form-control-custom"
+                            id="confirm_password"
+                            name="confirm_password"
                             placeholder="Re-enter your password"
                             minlength="6"
                             required
@@ -519,18 +502,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </div>
                 </div>
 
-                <!-- Animated Sign Up Button -->
                 <button type="submit" class="btn-orbit-primary" id="submitBtn">
                     <span>Create Account</span>
                     <i class="bi bi-arrow-right"></i>
                 </button>
 
-                <!-- Hidden: auto-filled with the user's browser timezone -->
                 <input type="hidden" name="timezone" id="timezoneField" value="UTC">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
             </form>
 
-            <!-- Card Footer -->
             <div class="text-center mt-4 pt-2 border-top border-secondary border-opacity-25">
                 <span class="text-secondary small">Already have an account?</span>
                 <a href="login.php" class="small fw-semibold link-subtle ms-1">Sign in</a>
@@ -539,7 +519,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
     </div>
 
-    <!-- Micro-Interactions Script -->
     <script>
         // Auto-detect and store browser timezone before form submit
         (function () {
@@ -597,7 +576,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             });
         })();
     </script>
-    <!-- Interactive Lumen Cursor Engine -->
+
     <script src="assets/js/lumen.js?v=<?= filemtime(__DIR__ . '/assets/js/lumen.js') ?>"></script>
 </body>
 </html>

@@ -1,4 +1,3 @@
--- Migration: Add pin/star and recurring task columns
 USE `orbit_db`;
 
 ALTER TABLE `tasks`

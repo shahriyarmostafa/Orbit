@@ -54,7 +54,6 @@ function orbitConfirm({ title = 'Are you sure?', message = '', confirmText = 'De
     });
 }
 
-// In-Place Dashboard Refresh (no full browser reload)
 async function refreshDashboardContent(url = window.location.href) {
     try {
         const res = await fetch(url, { credentials: 'same-origin' });
@@ -94,7 +93,6 @@ async function refreshDashboardContent(url = window.location.href) {
 const taskModalEl = document.getElementById('taskModal');
 const taskModal = new bootstrap.Modal(taskModalEl);
 
-// Fluid Sliding Pill Indicator Engine
 function moveSlideIndicator(containerSelector, activeSelector, radius = '12px', instant = false) {
     const container = document.querySelector(containerSelector);
     const active = container?.querySelector(activeSelector);
@@ -129,7 +127,6 @@ document.getElementById('settingsModal')?.addEventListener('shown.bs.modal', () 
     syncAllSlideIndicators(true);
 });
 
-// Cross-Page Sidebar Sliding Pill Effect
 (function initSidebarSlide() {
     const scrollWrap = document.querySelector('.sidebar-scroll');
     if (!scrollWrap) return;
@@ -189,7 +186,6 @@ document.getElementById('settingsModal')?.addEventListener('shown.bs.modal', () 
     }
 })();
 
-// Appearance Theme Switch (from Settings Hub)
 async function setAppTheme(isDark) {
     document.documentElement.setAttribute('data-bs-theme', isDark ? 'dark' : 'light');
     const darkBtn = document.getElementById('themeDarkBtn');
@@ -346,7 +342,6 @@ function toggleSecurityPassword(inputId, btn) {
     }
 }
 
-// Track cursor with open eyeballs only when show-password is active
 document.addEventListener('mousemove', (e) => {
     if (revealedEyeBtns.size === 0) return;
     revealedEyeBtns.forEach(btn => {
@@ -450,7 +445,6 @@ async function testReminderChime(btn) {
     }
 }
 
-// Restore saved avatar gradient & sound preference on load
 (function initProfilePrefs() {
     const savedGrad = localStorage.getItem('orbit_avatar_grad_' + (window.ORBIT_USER_ID || 0));
     if (savedGrad && AVATAR_GRADIENTS[savedGrad]) {
@@ -515,7 +509,6 @@ async function handlePasswordSubmit(event) {
     }
 }
 
-// Instant Toggle Task Complete via Fetch (Optimistic UI — zero flicker)
 async function toggleTaskComplete(taskId, checkbox) {
     const row = document.getElementById(`task-card-${taskId}`);
     const targetDone = checkbox.checked;
@@ -562,7 +555,6 @@ async function toggleTaskComplete(taskId, checkbox) {
     }
 }
 
-// Live Statistics Updater
 function updateStatsUI(stats) {
     document.getElementById('stat-total').textContent = stats.total;
     document.getElementById('stat-completed').textContent = stats.completed;
@@ -586,7 +578,6 @@ function updateStatsUI(stats) {
     }
 }
 
-/* Prepare Modal for Creating Task */
 function prepareCreateTask() {
     document.getElementById('taskForm').reset();
     document.getElementById('modalTaskId').value = '';
@@ -629,7 +620,6 @@ function getTaskAlarmFlag(id) {
     }
 }
 
-// Open Modal and Populate for Editing
 async function openEditTask(taskId) {
     prepareCreateTask();
     document.getElementById('taskModalLabel').textContent = 'Edit Task';
@@ -666,7 +656,6 @@ async function openEditTask(taskId) {
     }
 }
 
-// Submit Task Form (Add / Edit) via Fetch
 async function handleTaskSubmit(event) {
     event.preventDefault();
     const form = event.target;
@@ -715,7 +704,6 @@ async function handleTaskSubmit(event) {
     }
 }
 
-// Delete Task with Smooth Exit Animation
 async function deleteTask(taskId) {
     const ok = await orbitConfirm({
         title: 'Delete this task?',
@@ -751,7 +739,6 @@ async function deleteTask(taskId) {
     }
 }
 
-// Handle Category Creation via AJAX
 async function handleCategorySubmit(event) {
     event.preventDefault();
     const form = event.target;
@@ -798,7 +785,6 @@ async function handleCategorySubmit(event) {
     }
 }
 
-// Auto-detect Browser Timezone into Settings Dropdown
 function detectBrowserTimezone() {
     try {
         const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -812,7 +798,6 @@ function detectBrowserTimezone() {
     }
 }
 
-// Save Profile & Workspace Settings (Username + Timezone)
 async function handleSettingsSubmit(event) {
     event.preventDefault();
     const username = document.getElementById('settingsUsername').value.trim();
@@ -858,7 +843,6 @@ async function handleSettingsSubmit(event) {
     }
 }
 
-// Delete Custom Category
 async function deleteCategory(categoryId, name) {
     const ok = await orbitConfirm({
         title: `Delete "${name}"?`,
@@ -887,7 +871,6 @@ async function deleteCategory(categoryId, name) {
     }
 }
 
-// Clear All Completed Tasks
 async function clearCompletedTasks() {
     const ok = await orbitConfirm({
         title: 'Clear completed tasks?',
@@ -914,7 +897,6 @@ async function clearCompletedTasks() {
     }
 }
 
-// Subtasks Checklist Rendering & Actions
 function renderSubtasks(subtasks) {
     const list = document.getElementById('subtasksList');
     list.innerHTML = '';
@@ -1007,12 +989,11 @@ async function deleteSubtask(subtaskId, btn) {
         showToast('Connection error occurred.', 'error');
     }
 }
-// Category & Settings modals: allow dropdowns to overflow cleanly
+
 document.querySelectorAll('.modal-content.glass-card').forEach(el => {
     el.style.overflow = 'visible';
 });
 
-// Liquid Glass Fluid Dropdown Enhancer (Apple / Oppo ColorOS style)
 (function initLiquidSelects() {
     const enhanced = [];
 
@@ -1109,7 +1090,6 @@ document.querySelectorAll('.modal-content.glass-card').forEach(el => {
     };
 })();
 
-// Liquid Glass Custom Date Picker (replaces native OS date popup)
 (function initLiquidDatePickers() {
     const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     const DAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
@@ -1323,7 +1303,6 @@ document.querySelectorAll('.modal-content.glass-card').forEach(el => {
     window.syncLiquidDates = () => syncList.forEach(fn => fn());
 })();
 
-// Liquid Glass Custom Time Picker (replaces native OS time popup)
 (function initLiquidTimePickers() {
     const syncList = [];
 
@@ -1508,7 +1487,6 @@ document.querySelectorAll('.modal-content.glass-card').forEach(el => {
     window.syncLiquidTimes = () => syncList.forEach(fn => fn());
 })();
 
-// Pin / Star Task (Optimistic UI + Live Refresh)
 async function togglePinTask(taskId, btn) {
     const wasPinned = btn?.classList.contains('is-pinned');
     if (btn) {
@@ -1534,7 +1512,6 @@ async function togglePinTask(taskId, btn) {
     }
 }
 
-// Live Task Countdowns (ticks every 1s)
 function updateTaskCountdowns() {
     const nowSec = Math.floor(Date.now() / 1000);
     let shouldPollReminders = false;
@@ -1588,7 +1565,6 @@ document.addEventListener('visibilitychange', () => {
     if (!document.hidden) updateTaskCountdowns();
 });
 
-// Auto-sync browser timezone if account is still on default UTC
 (function autoSyncDefaultTimezone() {
     if (window.ORBIT_USER_TZ !== 'UTC') return;
     try {
@@ -1612,7 +1588,6 @@ document.addEventListener('visibilitychange', () => {
     } catch (e) {}
 })();
 
-// Focus Timer (Pomodoro) Engine
 const focusState = {
     mode: 'focus',
     secondsLeft: 25 * 60,
@@ -1694,7 +1669,6 @@ function closeFocusTimer() {
     document.getElementById('focusTimerWidget')?.classList.add('d-none');
 }
 
-// Quick-Add Inline Task Creation
 async function handleQuickAdd(event) {
     event.preventDefault();
     const input = document.getElementById('quickAddInput');
@@ -1750,7 +1724,6 @@ document.querySelectorAll('.app-sidebar [data-bs-toggle="modal"]').forEach(el =>
     el.addEventListener('click', () => toggleMobileSidebar(false));
 });
 
-// Smooth Text Materialize Engine (characters fade/glide in & out inside text inputs)
 (function initSmoothTyping() {
     const inputs = document.querySelectorAll('input.search-input-custom[type="text"], input.search-input-custom:not([type])');
     if (!inputs.length) return;
@@ -1807,7 +1780,6 @@ document.querySelectorAll('.app-sidebar [data-bs-toggle="modal"]').forEach(el =>
                 return;
             }
 
-            // Find common prefix length
             let prefix = 0;
             const minLen = Math.min(prevText.length, nextText.length);
             while (prefix < minLen && prevText[prefix] === nextText[prefix]) prefix++;
@@ -1843,7 +1815,6 @@ document.querySelectorAll('.app-sidebar [data-bs-toggle="modal"]').forEach(el =>
         input.addEventListener('input', () => renderText(input.value, true));
         input.addEventListener('scroll', () => { mirror.scrollLeft = input.scrollLeft; }, { passive: true });
 
-        // Keep mirror synced when JS sets input.value (e.g. openEditTask / prepareCreateTask)
         const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
         Object.defineProperty(input, 'value', {
             get() { return desc.get.call(this); },
@@ -1864,7 +1835,6 @@ document.querySelectorAll('.app-sidebar [data-bs-toggle="modal"]').forEach(el =>
     }, { passive: true });
 })();
 
-// Global Tactile Press Feedback for Every Button & Interactive Control
 document.addEventListener('click', (e) => {
     const target = e.target.closest(
         'button, .btn, .row-action-btn, .btn-new-task, .btn-ghost-pill, ' +
@@ -1872,7 +1842,7 @@ document.addEventListener('click', (e) => {
     );
     if (!target) return;
     target.classList.remove('is-pressed');
-    void target.offsetWidth; // restart animation cleanly
+    void target.offsetWidth;
     target.classList.add('is-pressed');
     setTimeout(() => target.classList.remove('is-pressed'), 480);
 });

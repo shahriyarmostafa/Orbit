@@ -1,4 +1,3 @@
-// Orbit Service Worker — Native OS notifications + Snooze/Dismiss actions
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 

@@ -75,7 +75,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             padding: 1.5rem;
         }
 
-        /* Ambient Glowing Background Orbs */
         .ambient-glow {
             position: fixed;
             border-radius: 50%;
@@ -132,14 +131,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             100% { transform: translate(-50%, -50%) scale(1.2); opacity: 0.35; }
         }
 
-        /* Subtle Grid Pattern */
         .grid-overlay {
             position: fixed;
             top: 0;
             left: 0;
             width: 100vw;
             height: 100vh;
-            background-image: 
+            background-image:
                 linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
                 linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
             background-size: 40px 40px;
@@ -147,7 +145,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             pointer-events: none;
         }
 
-        /* Glassmorphism Auth Card */
         .auth-container {
             position: relative;
             z-index: 2;
@@ -174,7 +171,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             border: 1px solid rgba(255, 255, 255, 0.14);
             border-radius: 28px;
             padding: 2.5rem 2.25rem;
-            box-shadow: 
+            box-shadow:
                 inset 0 1px 0 0 rgba(255, 255, 255, 0.24),
                 0 25px 60px rgba(0, 0, 0, 0.48);
             color: #f8fafc;
@@ -195,7 +192,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             z-index: 1;
         }
 
-        /* Orbit Logo & Brand */
         .brand-badge {
             width: 58px;
             height: 58px;
@@ -231,7 +227,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             100% { transform: rotate(360deg); opacity: 0.5; }
         }
 
-        /* Modern Form Inputs */
         .input-group-custom {
             position: relative;
             margin-bottom: 1.25rem;
@@ -297,7 +292,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             color: #cbd5e1;
         }
 
-        /* Fluid Animated Submit Button */
         .btn-orbit-primary {
             width: 100%;
             padding: 0.9rem;
@@ -344,7 +338,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             transform: translateY(0);
         }
 
-        /* Divider with subtle text */
         .auth-divider {
             display: flex;
             align-items: center;
@@ -367,7 +360,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             padding: 0 0.85rem;
         }
 
-        /* Google Sign In Button */
         .btn-orbit-google {
             width: 100%;
             padding: 0.84rem 1rem;
@@ -402,7 +394,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             transform: translateY(0);
         }
 
-        /* Shake animation for errors */
         .error-shake {
             animation: shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
         }
@@ -439,7 +430,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </head>
 <body>
 
-    <!-- Ambient Floating Orbs -->
     <div class="ambient-glow glow-1"></div>
     <div class="glow-2 ambient-glow"></div>
     <div class="glow-3 ambient-glow"></div>
@@ -450,8 +440,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <button type="button" class="auth-theme-toggle" id="authThemeToggle" title="Toggle Dark/Light Mode" aria-label="Toggle Theme">
                 <i class="bi bi-moon-stars-fill" id="authThemeIcon"></i>
             </button>
-            
-            <!-- Branding Header -->
+
             <div class="text-center mb-4">
                 <div class="brand-badge">
                     <i class="bi bi-disc"></i>
@@ -460,7 +449,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <p class="text-secondary small mb-0">Enter your credentials to access your workspace</p>
             </div>
 
-            <!-- Error Feedback -->
             <?php if (!empty($error)): ?>
                 <div class="alert alert-custom-danger error-shake mb-4 d-flex align-items-center gap-2" role="alert">
                     <i class="bi bi-exclamation-triangle-fill fs-6 text-danger"></i>
@@ -468,40 +456,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
             <?php endif; ?>
 
-            <!-- Login Form -->
             <form method="POST" action="login.php" autocomplete="off" id="loginForm">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>">
-                
-                <!-- Email or Username Input -->
+
                 <div class="mb-3">
                     <label for="identifier" class="form-label small fw-semibold text-light mb-2">Username or Email</label>
                     <div class="input-group-custom">
                         <i class="bi bi-person input-icon"></i>
-                        <input 
-                            type="text" 
-                            class="form-control-custom" 
-                            id="identifier" 
-                            name="identifier" 
+                        <input
+                            type="text"
+                            class="form-control-custom"
+                            id="identifier"
+                            name="identifier"
                             placeholder="e.g. arif or arif@example.com"
-                            required 
+                            required
                             autofocus
                             value="<?= htmlspecialchars($_POST['identifier'] ?? '') ?>"
                         >
                     </div>
                 </div>
 
-                <!-- Password Input with Toggle -->
                 <div class="mb-4">
                     <div class="d-flex justify-content-between align-items-center mb-2">
                         <label for="password" class="form-label small fw-semibold text-light mb-0">Password</label>
                     </div>
                     <div class="input-group-custom">
                         <i class="bi bi-shield-lock input-icon"></i>
-                        <input 
-                            type="password" 
-                            class="form-control-custom" 
-                            id="password" 
-                            name="password" 
+                        <input
+                            type="password"
+                            class="form-control-custom"
+                            id="password"
+                            name="password"
                             placeholder="Enter your password"
                             required
                         >
@@ -511,19 +496,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </div>
                 </div>
 
-                <!-- Animated Sign In Button -->
                 <button type="submit" class="btn-orbit-primary" id="submitBtn">
                     <span>Sign In</span>
                     <i class="bi bi-arrow-right"></i>
                 </button>
             </form>
 
-            <!-- Divider -->
             <div class="auth-divider my-3">
                 <span>or continue with</span>
             </div>
 
-            <!-- Google OAuth Sign In Button -->
             <a href="google_login.php" class="btn-orbit-google" id="googleLoginBtn">
                 <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
                     <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -534,7 +516,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <span>Continue with Google</span>
             </a>
 
-            <!-- Card Footer -->
             <div class="text-center mt-4 pt-2 border-top border-secondary border-opacity-25">
                 <span class="text-secondary small">Don't have an account?</span>
                 <a href="register.php" class="small fw-semibold link-subtle ms-1">Create account</a>
@@ -543,7 +524,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
     </div>
 
-    <!-- Script for Micro-Interactions -->
     <script>
         // Password Visibility Toggle
         const passwordInput = document.getElementById('password');
@@ -588,7 +568,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             });
         })();
     </script>
-    <!-- Interactive Lumen Cursor Engine -->
+
     <script src="assets/js/lumen.js?v=<?= filemtime(__DIR__ . '/assets/js/lumen.js') ?>"></script>
 </body>
 </html>

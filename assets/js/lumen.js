@@ -1,13 +1,7 @@
-/**
- * Orbit Interactive Lumen Spotlight Engine
- * Creates a smooth hardware-accelerated ambient spotlight that follows the user cursor.
- */
-
 (function() {
-    // Only initialize on desktop pointer devices
+
     if (window.matchMedia('(pointer: coarse)').matches) return;
 
-    // Create spotlight element
     const spotlight = document.createElement('div');
     spotlight.className = 'cursor-lumen-spotlight';
     spotlight.setAttribute('aria-hidden', 'true');
@@ -26,7 +20,6 @@
         }
     }
 
-    // Track mouse position
     window.addEventListener('mousemove', (e) => {
         mouseX = e.clientX;
         mouseY = e.clientY;
@@ -42,7 +35,6 @@
         isVisible = false;
     });
 
-    // Smooth Lerp loop — automatically sleeps when cursor stops moving to save GPU
     function animate() {
         const dx = mouseX - currentX;
         const dy = mouseY - currentY;

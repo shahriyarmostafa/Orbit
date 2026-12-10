@@ -1,7 +1,4 @@
 <?php
-/**
- * Category Model
- */
 
 require_once __DIR__ . '/Database.php';
 
@@ -12,9 +9,6 @@ class Category {
         $this->db = Database::getConnection();
     }
 
-    /**
-     * Get all categories available to a user (global system defaults + user custom)
-     */
     public function getAllForUser(int $userId): array {
         $stmt = $this->db->prepare("
             SELECT id, user_id, name, color, created_at
@@ -26,9 +20,6 @@ class Category {
         return $stmt->fetchAll();
     }
 
-    /**
-     * Find category by ID
-     */
     public function findById(int $id): ?array {
         $stmt = $this->db->prepare("SELECT * FROM categories WHERE id = :id LIMIT 1");
         $stmt->execute(['id' => $id]);
@@ -36,9 +27,6 @@ class Category {
         return $result ?: null;
     }
 
-    /**
-     * Create a new category for a user
-     */
     public function create(int $userId, string $name, string $color = 'secondary'): array {
         $name = trim($name);
         $color = trim($color);
@@ -83,9 +71,6 @@ class Category {
         return ['success' => false, 'message' => 'Failed to create category.'];
     }
 
-    /**
-     * Delete a user-owned custom category (global defaults with user_id NULL cannot be deleted)
-     */
     public function delete(int $categoryId, int $userId): bool {
         $stmt = $this->db->prepare("
             DELETE FROM categories

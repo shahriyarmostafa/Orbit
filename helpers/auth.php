@@ -1,7 +1,4 @@
 <?php
-/**
- * Authentication and Session Helpers
- */
 
 if (session_status() === PHP_SESSION_NONE) {
     $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')

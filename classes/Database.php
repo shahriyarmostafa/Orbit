@@ -1,7 +1,4 @@
 <?php
-/**
- * Database Singleton Class using PDO
- */
 
 require_once __DIR__ . '/../config/config.php';
 

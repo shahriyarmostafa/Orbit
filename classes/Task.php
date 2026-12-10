@@ -1,9 +1,4 @@
 <?php
-/**
- * Task Model
- * Handles all task operations with strict user-ownership validation,
- * timezone-aware reminder calculations, and snooze lifecycle.
- */
 
 require_once __DIR__ . '/Database.php';
 
@@ -14,9 +9,6 @@ class Task {
         $this->db = Database::getConnection();
     }
 
-    /**
-     * Compute UTC reminder timestamp from local date, time, and reminder offset
-     */
     private function computeReminderTimeUtc(string $dueDate, ?string $dueTime, int $offsetMinutes, string $userTimezone): ?string {
         if (empty($dueDate)) {
             return null;
@@ -42,9 +34,6 @@ class Task {
         }
     }
 
-    /**
-     * Derive preset reminder offset (in minutes before due time) from saved reminder_time
-     */
     private function computeReminderOffsetMinutes(array $task, string $userTimezone): ?int {
         if (empty($task['due_date']) || empty($task['reminder_time'])) {
             return null;
@@ -65,9 +54,6 @@ class Task {
         }
     }
 
-    /**
-     * Helper to fetch user's saved timezone
-     */
     private function getUserTimezone(int $userId): string {
         if (!empty($_SESSION['timezone'])) {
             return $_SESSION['timezone'];
@@ -79,9 +65,6 @@ class Task {
         return $tz ?: 'UTC';
     }
 
-    /**
-     * Create a new task
-     */
     public function create(int $userId, array $data): array {
         $title          = trim($data['title'] ?? '');
         $description    = trim($data['description'] ?? '');
@@ -103,7 +86,6 @@ class Task {
             return ['success' => false, 'message' => 'Title cannot exceed 255 characters.'];
         }
 
-        // Calculate UTC reminder trigger time if due date and reminder offset are specified
         $userTimezone = $this->getUserTimezone($userId);
         if (empty($dueDate) && !empty($dueTime)) {
             try {
@@ -146,9 +128,6 @@ class Task {
         return ['success' => false, 'message' => 'Failed to create task.'];
     }
 
-    /**
-     * Find task by ID ensuring it belongs to the specified user
-     */
     public function findById(int $taskId, int $userId): ?array {
         $stmt = $this->db->prepare("
             SELECT t.*, c.name AS category_name, c.color AS category_color
@@ -165,9 +144,6 @@ class Task {
         return $task ?: null;
     }
 
-    /**
-     * Update an existing task - Only owner can update
-     */
     public function update(int $taskId, int $userId, array $data): array {
         $existing = $this->findById($taskId, $userId);
         if (!$existing) {
@@ -193,7 +169,6 @@ class Task {
             return ['success' => false, 'message' => 'Title cannot exceed 255 characters.'];
         }
 
-        // Recompute reminder time
         $userTimezone = $this->getUserTimezone($userId);
         if (empty($dueDate) && !empty($dueTime)) {
             try {
@@ -242,17 +217,11 @@ class Task {
         return ['success' => false, 'message' => 'Failed to update task.'];
     }
 
-    /**
-     * Delete a task - Only owner can delete
-     */
     public function delete(int $taskId, int $userId): bool {
         $stmt = $this->db->prepare("DELETE FROM tasks WHERE id = :task_id AND user_id = :user_id");
         return $stmt->execute(['task_id' => $taskId, 'user_id' => $userId]) && $stmt->rowCount() > 0;
     }
 
-    /**
-     * Toggle completion status - Only owner can toggle
-     */
     public function toggleComplete(int $taskId, int $userId): array {
         $task = $this->findById($taskId, $userId);
         if (!$task) {
@@ -263,8 +232,8 @@ class Task {
         $completedAt = $newStatus ? date('Y-m-d H:i:s') : null;
 
         $stmt = $this->db->prepare("
-            UPDATE tasks 
-            SET is_completed = :is_completed, completed_at = :completed_at 
+            UPDATE tasks
+            SET is_completed = :is_completed, completed_at = :completed_at
             WHERE id = :task_id AND user_id = :user_id
         ");
 
@@ -320,9 +289,6 @@ class Task {
         return ['success' => false, 'message' => 'Failed to update status.'];
     }
 
-    /**
-     * Toggle pinned/starred status of a task
-     */
     public function togglePin(int $taskId, int $userId): array {
         $task = $this->findById($taskId, $userId);
         if (!$task) {
@@ -336,9 +302,6 @@ class Task {
             : ['success' => false, 'message' => 'Failed to update pin status.'];
     }
 
-    /**
-     * Get active reminders due right now for the background scheduler
-     */
     public function getDueReminders(int $userId): array {
         $stmt = $this->db->prepare("
             SELECT t.id, t.title, t.priority, t.due_date, t.due_time, t.reminder_time, c.name AS category_name
@@ -356,21 +319,15 @@ class Task {
         return $stmt->fetchAll();
     }
 
-    /**
-     * Mark reminder as sent to prevent duplicate chimes/notifications
-     */
     public function markReminderSent(int $taskId, int $userId): bool {
         $stmt = $this->db->prepare("
-            UPDATE tasks 
-            SET reminder_sent = 1 
+            UPDATE tasks
+            SET reminder_sent = 1
             WHERE id = :task_id AND user_id = :user_id
         ");
         return $stmt->execute(['task_id' => $taskId, 'user_id' => $userId]);
     }
 
-    /**
-     * Snooze an alarm for specified minutes
-     */
     public function snoozeTask(int $taskId, int $userId, int $minutes = 5): array {
         $minutes = in_array($minutes, [5, 10, 15, 30], true) ? $minutes : 5;
         $snoozedUntil = (new DateTime('now', new DateTimeZone('UTC')))
@@ -401,9 +358,6 @@ class Task {
         return ['success' => false, 'message' => 'Failed to snooze alarm.'];
     }
 
-    /**
-     * Get paginated tasks with search, category, view status, and sorting
-     */
     public function getPaginated(
         int $userId,
         int $page = 1,
@@ -430,26 +384,22 @@ class Task {
         $where = ["t.user_id = :user_id"];
         $params = ['user_id' => $userId];
 
-        // Search by title or description
         if (!empty($search)) {
             $where[] = "(t.title LIKE :search_title OR t.description LIKE :search_desc)";
             $params['search_title'] = '%' . $search . '%';
             $params['search_desc'] = '%' . $search . '%';
         }
 
-        // Filter by category
         if (!empty($categoryId)) {
             $where[] = "t.category_id = :category_id";
             $params['category_id'] = $categoryId;
         }
 
-        // Filter by priority
         if (in_array($priority, ['low', 'medium', 'high'], true)) {
             $where[] = "t.priority = :priority";
             $params['priority'] = $priority;
         }
 
-        // Filter by view status (all, completed, pending, today, overdue)
         if ($status === 'completed') {
             $where[] = "t.is_completed = 1";
         } elseif ($status === 'pending') {
@@ -466,13 +416,11 @@ class Task {
 
         $whereClause = implode(" AND ", $where);
 
-        // Count total items
         $countStmt = $this->db->prepare("SELECT COUNT(*) FROM tasks t WHERE {$whereClause}");
         $countStmt->execute($params);
         $total = (int)$countStmt->fetchColumn();
         $totalPages = (int)ceil($total / $perPage);
 
-        // Determine sort order (pinned tasks stay at top among active tasks)
         $orderBy = match ($sort) {
             'due_asc'  => "t.is_completed ASC, t.is_pinned DESC, CASE WHEN t.due_date IS NULL THEN 1 ELSE 0 END, t.due_date ASC, t.due_time ASC, t.id DESC",
             'priority' => "t.is_completed ASC, t.is_pinned DESC, FIELD(t.priority, 'high', 'medium', 'low'), t.id DESC",
@@ -480,7 +428,6 @@ class Task {
             default    => "t.is_completed ASC, t.is_pinned DESC, FIELD(t.priority, 'high', 'medium', 'low'), CASE WHEN t.due_date IS NULL THEN 1 ELSE 0 END, t.due_date ASC, t.due_time ASC, t.id DESC"
         };
 
-        // Fetch current page data
         $sql = "
             SELECT t.*, c.name AS category_name, c.color AS category_color,
                    (SELECT COUNT(*) FROM subtasks s WHERE s.task_id = t.id) AS subtask_total,
@@ -511,9 +458,6 @@ class Task {
         ];
     }
 
-    /**
-     * Get task statistics for dashboard
-     */
     public function getStats(int $userId, string $userTimezone = 'UTC'): array {
         try {
             $nowUser = new DateTime('now', new DateTimeZone($userTimezone ?: 'UTC'));
@@ -524,7 +468,7 @@ class Task {
         $nowTimeStr = $nowUser->format('H:i:s');
 
         $stmt = $this->db->prepare("
-            SELECT 
+            SELECT
                 COUNT(*) AS total,
                 SUM(CASE WHEN is_completed = 1 THEN 1 ELSE 0 END) AS completed,
                 SUM(CASE WHEN is_completed = 0 THEN 1 ELSE 0 END) AS pending,
@@ -559,12 +503,9 @@ class Task {
         ];
     }
 
-    /**
-     * Get completed tasks for CSV export
-     */
     public function getCompletedForExport(int $userId): array {
         $stmt = $this->db->prepare("
-            SELECT 
+            SELECT
                 t.id,
                 t.title,
                 t.description,
@@ -583,18 +524,12 @@ class Task {
         return $stmt->fetchAll();
     }
 
-    /**
-     * Delete all completed tasks for a user
-     */
     public function clearCompleted(int $userId): int {
         $stmt = $this->db->prepare("DELETE FROM tasks WHERE user_id = :user_id AND is_completed = 1");
         $stmt->execute(['user_id' => $userId]);
         return $stmt->rowCount();
     }
 
-    /**
-     * Get subtasks for a specific task owned by user
-     */
     public function getSubtasks(int $taskId, int $userId): array {
         $stmt = $this->db->prepare("
             SELECT id, task_id, title, is_completed, created_at
@@ -606,9 +541,6 @@ class Task {
         return $stmt->fetchAll();
     }
 
-    /**
-     * Add a subtask to an existing task owned by user
-     */
     public function addSubtask(int $taskId, int $userId, string $title): array {
         $title = trim($title);
         if (empty($title)) {
@@ -642,9 +574,6 @@ class Task {
         return ['success' => false, 'message' => 'Failed to add subtask.'];
     }
 
-    /**
-     * Toggle subtask completion state
-     */
     public function toggleSubtask(int $subtaskId, int $userId): array {
         $stmt = $this->db->prepare("SELECT id, is_completed FROM subtasks WHERE id = :id AND user_id = :user_id LIMIT 1");
         $stmt->execute(['id' => $subtaskId, 'user_id' => $userId]);
@@ -660,18 +589,12 @@ class Task {
         return ['success' => $ok, 'is_completed' => (bool)$newState];
     }
 
-    /**
-     * Delete a subtask
-     */
     public function deleteSubtask(int $subtaskId, int $userId): bool {
         $stmt = $this->db->prepare("DELETE FROM subtasks WHERE id = :id AND user_id = :user_id");
         $stmt->execute(['id' => $subtaskId, 'user_id' => $userId]);
         return $stmt->rowCount() > 0;
     }
 
-    /**
-     * Get 7-day completion activity & current consecutive completion streak
-     */
     public function getActivityStats(int $userId, string $userTimezone = 'UTC'): array {
         try {
             $tz = new DateTimeZone($userTimezone ?: 'UTC');
@@ -718,7 +641,6 @@ class Task {
             ];
         }
 
-        // Compute streak ending today (or yesterday if nothing completed yet today)
         $streak = 0;
         $cursor = clone $today;
         if (empty($countsByDate[$cursor->format('Y-m-d')])) {

@@ -1,6 +1,3 @@
--- Migration: Add subtasks table for task checklists
--- Database: orbit_db
-
 USE `orbit_db`;
 
 CREATE TABLE IF NOT EXISTS `subtasks` (

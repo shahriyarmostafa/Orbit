@@ -1,7 +1,4 @@
 <?php
-/**
- * User Model / Authentication Handler
- */
 
 require_once __DIR__ . '/Database.php';
 
@@ -12,15 +9,11 @@ class User {
         $this->db = Database::getConnection();
     }
 
-    /**
-     * Register a new user
-     */
     public function register(string $username, string $email, string $password, string $timezone = 'UTC'): array {
         $username = trim($username);
         $email    = trim(strtolower($email));
         $timezone = trim($timezone) ?: 'UTC';
 
-        // Validation
         if (empty($username) || empty($email) || empty($password)) {
             return ['success' => false, 'message' => 'All fields are required.'];
         }
@@ -37,12 +30,10 @@ class User {
             return ['success' => false, 'message' => 'Password must be at least 6 characters long.'];
         }
 
-        // Validate timezone string
         if (!in_array($timezone, DateTimeZone::listIdentifiers(), true)) {
             $timezone = 'UTC';
         }
 
-        // Check if username or email already exists
         $stmt = $this->db->prepare("SELECT id, username, email FROM users WHERE username = :username OR email = :email LIMIT 1");
         $stmt->execute(['username' => $username, 'email' => $email]);
         $existing = $stmt->fetch();
@@ -54,10 +45,8 @@ class User {
             return ['success' => false, 'message' => 'An account with this email already exists.'];
         }
 
-        // Hash password securely
         $passwordHash = password_hash($password, PASSWORD_DEFAULT);
 
-        // Insert user
         $insertStmt = $this->db->prepare("
             INSERT INTO users (username, email, password_hash, timezone)
             VALUES (:username, :email, :password_hash, :timezone)
@@ -77,9 +66,6 @@ class User {
         return ['success' => false, 'message' => 'Something went wrong. Please try again.'];
     }
 
-    /**
-     * Authenticate user with email/username and password
-     */
     public function login(string $identifier, string $password): array {
         $identifier = trim($identifier);
 
@@ -87,11 +73,10 @@ class User {
             return ['success' => false, 'message' => 'Please provide your credentials.'];
         }
 
-        // Find user by either email or username
         $stmt = $this->db->prepare("
-            SELECT id, username, email, password_hash, dark_mode, timezone 
-            FROM users 
-            WHERE email = :email_param OR username = :username_param 
+            SELECT id, username, email, password_hash, dark_mode, timezone
+            FROM users
+            WHERE email = :email_param OR username = :username_param
             LIMIT 1
         ");
         $stmt->execute([
@@ -104,12 +89,10 @@ class User {
             return ['success' => false, 'message' => 'Invalid username/email or password.'];
         }
 
-        // Start session & save user payload
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
         }
 
-        // Prevent session fixation
         session_regenerate_id(true);
 
         $_SESSION['user_id']   = (int)$user['id'];
@@ -121,9 +104,6 @@ class User {
         return ['success' => true, 'user' => $user];
     }
 
-    /**
-     * Authenticate or register a user via Google OAuth profile
-     */
     public function findOrCreateFromGoogle(array $profile): array {
         $googleId = trim($profile['sub'] ?? $profile['id'] ?? '');
         $email    = trim(strtolower($profile['email'] ?? ''));
@@ -133,12 +113,10 @@ class User {
             return ['success' => false, 'message' => 'Invalid Google profile payload.'];
         }
 
-        // 1. Check if user exists with google_id
         $stmt = $this->db->prepare("SELECT * FROM users WHERE google_id = :google_id LIMIT 1");
         $stmt->execute(['google_id' => $googleId]);
         $user = $stmt->fetch();
 
-        // 2. If not found by google_id, check by email to link account
         if (!$user) {
             $stmt = $this->db->prepare("SELECT * FROM users WHERE email = :email LIMIT 1");
             $stmt->execute(['email' => $email]);
@@ -151,9 +129,8 @@ class User {
             }
         }
 
-        // 3. If still no user, provision a new user account
         if (!$user) {
-            // Generate clean, unique username
+
             $baseUsername = preg_replace('/[^a-zA-Z0-9_]/', '', strtolower(str_replace(' ', '_', $name)));
             if (empty($baseUsername)) {
                 $parts = explode('@', $email);
@@ -195,7 +172,6 @@ class User {
             $user = $this->findById($userId);
         }
 
-        // 4. Establish user session
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
         }
@@ -210,9 +186,6 @@ class User {
         return ['success' => true, 'user' => $user];
     }
 
-    /**
-     * Find user by ID
-     */
     public function findById(int $id): ?array {
         $stmt = $this->db->prepare("SELECT id, username, email, dark_mode, timezone, created_at FROM users WHERE id = :id LIMIT 1");
         $stmt->execute(['id' => $id]);
@@ -220,9 +193,6 @@ class User {
         return $user ?: null;
     }
 
-    /**
-     * Update user dark mode preference
-     */
     public function setDarkMode(int $userId, bool $darkMode): bool {
         $stmt = $this->db->prepare("UPDATE users SET dark_mode = :dark_mode WHERE id = :id");
         $success = $stmt->execute([
@@ -237,9 +207,6 @@ class User {
         return $success;
     }
 
-    /**
-     * Update user timezone
-     */
     public function setTimezone(int $userId, string $timezone): bool {
         $timezone = trim($timezone);
         if (!in_array($timezone, DateTimeZone::listIdentifiers(), true)) {
@@ -259,9 +226,6 @@ class User {
         return $success;
     }
 
-    /**
-     * Update user profile (username & timezone)
-     */
     public function updateProfile(int $userId, string $username, string $timezone): array {
         $username = trim($username);
         $timezone = trim($timezone);
@@ -297,9 +261,6 @@ class User {
             : ['success' => false, 'message' => 'Failed to update profile.'];
     }
 
-    /**
-     * Check whether user has a local password set
-     */
     public function hasPassword(int $userId): bool {
         $stmt = $this->db->prepare("SELECT password_hash FROM users WHERE id = :id LIMIT 1");
         $stmt->execute(['id' => $userId]);
@@ -307,9 +268,6 @@ class User {
         return !empty($row['password_hash']);
     }
 
-    /**
-     * Update or set user password
-     */
     public function changePassword(int $userId, string $currentPassword, string $newPassword): array {
         if (strlen($newPassword) < 6) {
             return ['success' => false, 'message' => 'New password must be at least 6 characters long.'];

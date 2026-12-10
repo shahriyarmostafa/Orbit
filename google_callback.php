@@ -1,9 +1,4 @@
 <?php
-/**
- * Orbit - Google OAuth 2.0 Callback Handler
- * Receives authorization code, exchanges it for access token,
- * fetches user profile, and logs the user into Orbit.
- */
 
 require_once __DIR__ . '/config/config.php';
 require_once __DIR__ . '/helpers/auth.php';
@@ -13,7 +8,6 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// 1. Verify CSRF state token
 $receivedState = $_GET['state'] ?? '';
 $savedState    = $_SESSION['oauth_state'] ?? '';
 unset($_SESSION['oauth_state']);
@@ -23,7 +17,6 @@ if (empty($receivedState) || empty($savedState) || !hash_equals($savedState, $re
     exit;
 }
 
-// 2. Check for Google error response
 if (!empty($_GET['error'])) {
     $errorMsg = $_GET['error_description'] ?? $_GET['error'];
     header('Location: login.php?error=' . urlencode('Google sign-in was cancelled or encountered an error: ' . $errorMsg));
@@ -36,9 +29,6 @@ if (empty($code)) {
     exit;
 }
 
-/**
- * Universal HTTP request helper supporting both cURL and native stream context fallback
- */
 function sendHttpRequest(string $url, string $method = 'GET', array $params = [], array $headers = []): ?string {
     $verifySsl = str_starts_with(BASE_URL, 'https://') || file_exists('/etc/ssl/certs/ca-certificates.crt');
 
@@ -70,7 +60,6 @@ function sendHttpRequest(string $url, string $method = 'GET', array $params = []
         return ($httpCode === 200 && $result !== false) ? $result : null;
     }
 
-    // Native PHP HTTP stream fallback (works when cURL extension is not loaded)
     $headerLines = [];
     $content = null;
 
@@ -106,7 +95,6 @@ function sendHttpRequest(string $url, string $method = 'GET', array $params = []
     return null;
 }
 
-// 3. Exchange authorization code for access token
 $tokenUrl = 'https://oauth2.googleapis.com/token';
 $tokenParams = [
     'code'          => $code,
@@ -131,7 +119,6 @@ if (empty($accessToken)) {
     exit;
 }
 
-// 4. Fetch user profile from Google UserInfo endpoint
 $userInfoUrl = 'https://www.googleapis.com/oauth2/v3/userinfo';
 $userResponse = sendHttpRequest($userInfoUrl, 'GET', [], [
     'Authorization: Bearer ' . $accessToken,
@@ -149,7 +136,6 @@ if (empty($profile['email'])) {
     exit;
 }
 
-// 5. Authenticate or provision user in Orbit
 $userModel = new User();
 $result = $userModel->findOrCreateFromGoogle($profile);
 

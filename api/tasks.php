@@ -1,7 +1,4 @@
 <?php
-/**
- * AJAX API Endpoint for Task & Settings Operations
- */
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -10,7 +7,6 @@ require_once __DIR__ . '/../classes/Task.php';
 require_once __DIR__ . '/../classes/Category.php';
 require_once __DIR__ . '/../classes/User.php';
 
-// Ensure user is logged in
 if (!isLoggedIn()) {
     http_response_code(401);
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
@@ -22,14 +18,12 @@ $taskModel = new Task();
 $categoryModel = new Category();
 $userModel = new User();
 
-// Support both JSON body and standard POST/GET
 $rawInput = file_get_contents('php://input');
 $jsonInput = json_decode($rawInput, true) ?? [];
 $requestData = array_merge($_REQUEST, $jsonInput);
 
 $action = $requestData['action'] ?? '';
 
-// Enforce CSRF protection on all state-changing actions
 $readOnlyActions = ['get', 'get_reminders'];
 if ($_SERVER['REQUEST_METHOD'] === 'POST' || !in_array($action, $readOnlyActions, true)) {
     $csrfToken = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? $requestData['csrf_token'] ?? '';
@@ -49,7 +43,7 @@ switch ($action) {
         }
 
         $result = $taskModel->toggleComplete($taskId, $userId);
-        // Also include updated stats in the response so UI can update dynamically!
+
         if ($result['success']) {
             $result['stats'] = $taskModel->getStats($userId, getUserTimezone());
         }
@@ -186,7 +180,7 @@ switch ($action) {
         break;
 
     case 'get_reminders':
-        // Returns tasks whose reminder_time has passed and haven't been alerted yet
+
         $reminders = $taskModel->getDueReminders($userId);
         echo json_encode(['success' => true, 'reminders' => $reminders]);
         break;
@@ -204,7 +198,7 @@ switch ($action) {
     case 'snooze':
         $taskId  = (int)($requestData['task_id'] ?? 0);
         $minutes = (int)($requestData['minutes'] ?? 5);
-        // Only allow preset snooze values
+
         if (!in_array($minutes, [5, 10, 15, 30], true)) {
             echo json_encode(['success' => false, 'message' => 'Invalid snooze duration.']);
             exit;
@@ -220,7 +214,7 @@ switch ($action) {
 
     case 'set_timezone':
         $timezone = trim($requestData['timezone'] ?? '');
-        // Basic sanity check — PHP's DateTimeZone will throw on invalid values
+
         try {
             new DateTimeZone($timezone);
         } catch (\Exception $e) {

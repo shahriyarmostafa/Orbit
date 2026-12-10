@@ -1,4 +1,3 @@
-/* Orbit Interactive Cursor Lumen Spotlight Effect */
 .cursor-lumen-spotlight {
     position: fixed;
     top: 0;
@@ -11,7 +10,7 @@
     opacity: 0;
     will-change: transform, opacity;
     transition: opacity 0.4s ease;
-    /* Ambient spotlight composited above glass cards so mouse movement never re-triggers backdrop blurs */
+
     background: radial-gradient(
         circle,
         rgba(99, 102, 241, 0.16) 0%,

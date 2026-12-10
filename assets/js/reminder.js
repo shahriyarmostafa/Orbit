@@ -1,13 +1,6 @@
-/**
- * Orbit - Smart Reminder & Alarm Engine
- * Handles background polling, Web Audio chimes, browser desktop notifications,
- * and interactive glassmorphic snooze/dismiss alerts.
- */
-
 (function () {
     'use strict';
 
-    // Track active task IDs currently shown to avoid duplicate popups
     const activeAlerts = new Set();
     const alarmLoops = new Map();
     let audioCtx = null;
@@ -28,7 +21,6 @@
         alarmLoops.set(taskId, id);
     }
 
-    // Real rhythmic 4-pulse alarm clock ringtone (for Alarm Ring Mode)
     async function playAlarmRing() {
         if (localStorage.getItem('orbit_sound_enabled') === 'false') return;
         try {
@@ -62,7 +54,6 @@
         }
     }
 
-    // Initialize Web Audio Context lazily on user interaction
     async function getAudioContext() {
         if (!audioCtx) {
             const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -80,7 +71,6 @@
         return audioCtx;
     }
 
-    // Tone presets synthesized via Web Audio API
     const CHIME_PRESETS = {
         orbit: [
             { freq: 587.33, delay: 0,    dur: 0.45, gain: 0.35, type: 'sine' },
@@ -106,7 +96,6 @@
         ]
     };
 
-    // Play the selected reminder chime
     async function playChime(force = false, toneOverride = null) {
         if (!force && localStorage.getItem('orbit_sound_enabled') === 'false') {
             return;
@@ -137,7 +126,6 @@
         }
     }
 
-    // Request desktop notification permission on first user gesture
     function initNotificationPermission() {
         if (!('Notification' in window)) return;
         if (Notification.permission === 'default') {
@@ -175,7 +163,6 @@
 
     window.orbitTestChime = (tone = null) => playChime(true, tone);
 
-    // Trigger native browser / device notification (prefers Service Worker for OS Action Center + Snooze actions)
     async function triggerDesktopNotification(task, isAlarm = false) {
         if (!('Notification' in window) || Notification.permission !== 'granted') return false;
 
@@ -240,7 +227,6 @@
         return { ok: sent, reason: perm };
     };
 
-    // Ensure floating toast container exists in DOM
     function getOrCreateContainer() {
         let container = document.getElementById('orbit-reminder-toast-container');
         if (!container) {
@@ -263,7 +249,6 @@
         return container;
     }
 
-    // Render interactive in-app alert card
     function showInAppAlert(task) {
         const container = getOrCreateContainer();
 
@@ -314,7 +299,7 @@
                         ${escapeHtml(task.title)}
                     </div>
                     ${task.category_name ? `<span style="display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 9999px; background: rgba(255,255,255,0.08); color: #cbd5e1; margin-bottom: 10px;">${escapeHtml(task.category_name)}</span>` : ''}
-                    
+
                     <div style="display: flex; gap: 6px; margin-top: 8px;">
                         <button type="button" class="orbit-dismiss-btn" style="
                             flex: 1;
@@ -352,17 +337,14 @@
 
         container.appendChild(toast);
 
-        // Bind Dismiss Action
         toast.querySelector('.orbit-dismiss-btn').addEventListener('click', () => {
             dismissReminder(task.id, toast);
         });
 
-        // Bind Snooze 5m
         toast.querySelector('.orbit-snooze-5-btn').addEventListener('click', () => {
             snoozeReminder(task.id, 5, toast);
         });
 
-        // Bind Snooze 15m
         toast.querySelector('.orbit-snooze-15-btn').addEventListener('click', () => {
             snoozeReminder(task.id, 15, toast);
         });
@@ -376,7 +358,6 @@
         };
     }
 
-    // Dismiss reminder: inform backend and remove card
     async function dismissReminder(taskId, toastEl) {
         stopAlarmLoop(taskId);
         animateOutToast(toastEl, () => activeAlerts.delete(taskId));
@@ -391,7 +372,6 @@
         }
     }
 
-    // Snooze reminder: inform backend to reschedule and remove card
     async function snoozeReminder(taskId, minutes, toastEl) {
         stopAlarmLoop(taskId);
         animateOutToast(toastEl, () => activeAlerts.delete(taskId));
@@ -431,7 +411,6 @@
 
     let isCheckingReminders = false;
 
-    // Poll backend for due reminders
     async function checkReminders() {
         if (isCheckingReminders) return;
         isCheckingReminders = true;
@@ -462,13 +441,12 @@
                 });
             }
         } catch (err) {
-            // Silently ignore network dropouts during background polling
+
         } finally {
             isCheckingReminders = false;
         }
     }
 
-    // Slide-in CSS animation keyframes
     const styleSheet = document.createElement('style');
     styleSheet.textContent = `
         @keyframes orbitSlideIn {
@@ -489,18 +467,14 @@
 
     window.orbitCheckRemindersNow = checkReminders;
 
-    // Bootstrap engine
     initNotificationPermission();
 
-    // Check immediately on page load
     checkReminders();
 
-    // Poll every 15 seconds while tab is visible (visibilitychange checks immediately on return)
     setInterval(() => {
         if (!document.hidden) checkReminders();
     }, 15000);
 
-    // Check immediately when user re-focuses or switches back to tab
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden) {
             checkReminders();

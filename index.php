@@ -23,14 +23,11 @@ $todayStr = $nowUser->format('Y-m-d');
 $taskModel = new Task();
 $categoryModel = new Category();
 
-// Fetch statistics
 $stats = $taskModel->getStats($userId, $userTz);
 $activity = $taskModel->getActivityStats($userId, $userTz);
 
-// Fetch available categories
 $categories = $categoryModel->getAllForUser($userId);
 
-// Query parameters for search, filter, sort & pagination
 $page = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
 $search = trim($_GET['search'] ?? '');
 $categoryId = !empty($_GET['category']) ? (int)$_GET['category'] : null;
@@ -38,13 +35,11 @@ $status = in_array($_GET['status'] ?? '', ['all', 'pending', 'completed', 'today
 $priority = in_array($_GET['priority'] ?? '', ['low', 'medium', 'high']) ? $_GET['priority'] : '';
 $sort = in_array($_GET['sort'] ?? '', ['default', 'due_asc', 'priority', 'newest']) ? $_GET['sort'] : 'default';
 
-// Fetch paginated tasks (10 items per page)
 $taskData = $taskModel->getPaginated($userId, $page, 10, $search, $categoryId, $status, $sort, $userTz, $priority);
 $tasks = $taskData['tasks'];
 $totalTasks = $taskData['total'];
 $totalPages = $taskData['totalPages'];
 
-// Find active category name for header
 $activeCategoryName = 'All Categories';
 if ($categoryId) {
     foreach ($categories as $cat) {
@@ -55,7 +50,6 @@ if ($categoryId) {
     }
 }
 
-// Helper to build URLs preserving parameters
 function filterUrl(array $overrides = []): string {
     $params = array_merge($_GET, $overrides);
     foreach ($params as $k => $v) {
@@ -81,15 +75,14 @@ function filterUrl(array $overrides = []): string {
     <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/svg+xml" href="assets/icons/orbit.svg">
     <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
-    
-    <!-- Fonts & Icons -->
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="assets/css/lumen.css?v=<?= filemtime(__DIR__ . '/assets/css/lumen.css') ?>">
-    
+
     <link rel="stylesheet" href="assets/css/dashboard.css?v=<?= filemtime(__DIR__ . '/assets/css/dashboard.css') ?>">
     <script>
         (function(){
@@ -100,14 +93,12 @@ function filterUrl(array $overrides = []): string {
 </head>
 <body>
 
-    <!-- Ambient Glowing Background Orbs -->
     <div class="ambient-glow glow-1"></div>
     <div class="glow-2 ambient-glow"></div>
     <div class="glow-3 ambient-glow"></div>
     <div class="glow-4 ambient-glow"></div>
     <div class="grid-overlay"></div>
 
-    <!-- Cosmic Nebula Aurora Wave Layer (active in Nebula theme) -->
     <div class="nebula-aurora-bg" aria-hidden="true">
         <svg viewBox="0 0 1440 900" preserveAspectRatio="none">
             <defs>
@@ -131,11 +122,9 @@ function filterUrl(array $overrides = []): string {
 
     <div class="app-shell">
         <div class="sidebar-drawer-backdrop" id="sidebarBackdrop" onclick="toggleMobileSidebar(false)"></div>
-        
-        <!-- Professional SaaS Left Sidebar -->
+
         <aside class="app-sidebar">
-            
-            <!-- Brand Header -->
+
             <a href="index.php" class="brand-section mb-3">
                 <div class="brand-badge">
                     <i class="bi bi-disc"></i>
@@ -146,7 +135,6 @@ function filterUrl(array $overrides = []): string {
                 </div>
             </a>
 
-            <!-- Navigation Sections -->
             <div class="sidebar-scroll">
                 <div class="sidebar-section-header">
                     <div class="sidebar-section-title">Views</div>
@@ -191,7 +179,6 @@ function filterUrl(array $overrides = []): string {
 
                 <div class="sidebar-divider"></div>
 
-                <!-- Categories Section -->
                 <div class="sidebar-section-header">
                     <div class="sidebar-section-title">Categories</div>
                     <div class="d-flex align-items-center gap-1">
@@ -220,13 +207,11 @@ function filterUrl(array $overrides = []): string {
                 </nav>
             </div>
 
-            <!-- Bottom Progress & Profile Widget -->
             <div class="sidebar-footer">
-                
-                <!-- Orbital Focus Progress Widget -->
+
                 <div class="sidebar-progress-card" style="--orbit-pct: <?= (float)$stats['completion_rate'] ?>;">
                     <?php
-                        $orbitCircumference = 113.1; // 2 * pi * 18
+                        $orbitCircumference = 113.1;
                         $orbitOffset = $orbitCircumference - (($orbitCircumference * (float)$stats['completion_rate']) / 100);
                     ?>
                     <div class="d-flex align-items-center gap-3">
@@ -265,7 +250,6 @@ function filterUrl(array $overrides = []): string {
                     </div>
                 </div>
 
-                <!-- User Profile & Settings Pill -->
                 <button type="button" class="sidebar-profile-pill" data-bs-toggle="modal" data-bs-target="#settingsModal" title="Profile & Workspace Settings">
                     <div class="d-flex align-items-center gap-2 min-w-0 flex-grow-1">
                         <div class="brand-badge" id="sidebarAvatarBadge" style="width: 34px; height: 34px; font-size: 0.95rem; border-radius: 11px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.4), 0 3px 10px rgba(99, 102, 241, 0.22);">
@@ -283,10 +267,8 @@ function filterUrl(array $overrides = []): string {
 
         </aside>
 
-        <!-- Main Workspace Canvas -->
         <main class="app-main">
-            
-            <!-- Workspace Top Bar -->
+
             <div class="workspace-header">
                 <div class="view-title-wrap">
                     <h1>
@@ -312,15 +294,14 @@ function filterUrl(array $overrides = []): string {
                     </div>
                 </div>
 
-                <!-- Clean Top Action Bar: Search + Primary New Task -->
                 <div class="toolbar-group">
                     <form method="GET" action="index.php" class="search-box-wrap">
                         <i class="bi bi-search"></i>
-                        <input 
-                            type="text" 
-                            name="search" 
-                            class="search-input-custom" 
-                            placeholder="Search tasks..." 
+                        <input
+                            type="text"
+                            name="search"
+                            class="search-input-custom"
+                            placeholder="Search tasks..."
                             value="<?= htmlspecialchars($search) ?>"
                             autocomplete="off"
                         >
@@ -336,7 +317,6 @@ function filterUrl(array $overrides = []): string {
                 </div>
             </div>
 
-            <!-- Interactive Metric Summary Widgets (Click to Filter) -->
             <div class="metric-ribbon">
                 <a href="<?= filterUrl(['status' => 'all', 'page' => 1]) ?>" class="metric-tile text-decoration-none text-reset" style="animation-delay: 0.02s;">
                     <div>
@@ -395,7 +375,6 @@ function filterUrl(array $overrides = []): string {
                 </div>
             </div>
 
-            <!-- Task List Controls Strip (Right above the list) -->
             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 px-1">
                 <div class="d-flex align-items-center gap-2">
                     <span class="fw-bold small text-uppercase text-secondary" style="letter-spacing: 0.07em;">Tasks</span>
@@ -437,7 +416,6 @@ function filterUrl(array $overrides = []): string {
                 </div>
             </div>
 
-            <!-- Task Row List (Linear-Style) -->
             <div class="task-list-wrap">
                 <?php if (empty($tasks)): ?>
                     <?php
@@ -485,12 +463,11 @@ function filterUrl(array $overrides = []): string {
                 <?php else: ?>
                     <?php foreach ($tasks as $task): ?>
                         <div class="task-row priority-<?= htmlspecialchars($task['priority']) ?> <?= $task['is_completed'] ? 'is-done' : '' ?>" id="task-card-<?= $task['id'] ?>">
-                            
-                            <!-- Left: Checkbox & Stacked Content (Title, Description, Pills) -->
+
                             <div class="d-flex align-items-start gap-3 flex-grow-1 min-w-0">
-                                <input 
-                                    class="task-checkbox mt-1" 
-                                    type="checkbox" 
+                                <input
+                                    class="task-checkbox mt-1"
+                                    type="checkbox"
                                     id="check-<?= $task['id'] ?>"
                                     data-task-id="<?= $task['id'] ?>"
                                     <?= $task['is_completed'] ? 'checked' : '' ?>
@@ -589,7 +566,6 @@ function filterUrl(array $overrides = []): string {
                                 </div>
                             </div>
 
-                            <!-- Right: Actions -->
                             <div class="task-actions-cluster flex-shrink-0">
                                 <?php if (!$task['is_completed']): ?>
                                     <button class="row-action-btn btn-focus-task" title="Start 25m Focus Timer" onclick="startFocusTimer(<?= $task['id'] ?>, <?= htmlspecialchars(json_encode($task['title'])) ?>)">
@@ -613,7 +589,6 @@ function filterUrl(array $overrides = []): string {
                         </div>
                     <?php endforeach; ?>
 
-                    <!-- Quick-Add Inline Glass Bar -->
                     <form class="quick-add-row" id="quickAddForm" onsubmit="handleQuickAdd(event)">
                         <span class="quick-add-plus"><i class="bi bi-plus-lg"></i></span>
                         <input
@@ -627,7 +602,6 @@ function filterUrl(array $overrides = []): string {
                         <button type="submit" class="quick-add-hint">Enter &#8629;</button>
                     </form>
 
-                    <!-- Pagination -->
                     <?php if ($totalPages > 1): ?>
                         <div class="d-flex justify-content-between align-items-center pt-3 mt-2 flex-wrap gap-2">
                             <span class="text-secondary small">
@@ -658,13 +632,12 @@ function filterUrl(array $overrides = []): string {
         </main>
     </div>
 
-    <!-- Create / Edit Task Modal (Command Center Style) -->
     <div class="modal fade" id="taskModal" tabindex="-1" aria-labelledby="taskModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content glass-modal border-0 shadow">
                 <form id="taskForm" onsubmit="handleTaskSubmit(event)">
                     <input type="hidden" id="modalTaskId" name="task_id" value="">
-                    
+
                     <div class="modal-header border-bottom border-secondary border-opacity-25 pb-3">
                         <div class="d-flex align-items-center gap-2">
                             <div class="brand-badge" style="width: 28px; height: 28px; font-size: 0.85rem;">
@@ -743,7 +716,6 @@ function filterUrl(array $overrides = []): string {
                             </div>
                         </div>
 
-                        <!-- Alarm Mode Toggle -->
                         <div class="p-2 px-3 rounded-4 mt-2 d-flex align-items-center justify-content-between gap-2" style="background: var(--input-bg); border: 1px solid var(--surface-border);">
                             <div class="d-flex align-items-center gap-2">
                                 <i class="bi bi-alarm-fill text-warning"></i>
@@ -757,7 +729,6 @@ function filterUrl(array $overrides = []): string {
                             </div>
                         </div>
 
-                        <!-- Subtasks Checklist (Available when editing an existing task) -->
                         <div id="subtasksSection" class="mt-3 pt-3 border-top border-secondary border-opacity-25 d-none">
                             <label class="form-label small fw-semibold text-secondary mb-2">
                                 <i class="bi bi-list-check me-1"></i>Subtasks Checklist
@@ -781,7 +752,6 @@ function filterUrl(array $overrides = []): string {
         </div>
     </div>
 
-    <!-- Create Category Modal -->
     <div class="modal fade" id="categoryModal" tabindex="-1" aria-labelledby="categoryModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-sm">
             <div class="modal-content glass-card border border-secondary border-opacity-25" style="border-radius: 1rem; overflow: hidden;">
@@ -799,13 +769,13 @@ function filterUrl(array $overrides = []): string {
 
                         <div class="mb-3">
                             <label for="categoryName" class="form-label small fw-semibold text-secondary mb-1">Category Name</label>
-                            <input 
-                                type="text" 
-                                class="form-control search-input-custom px-3" 
-                                id="categoryName" 
-                                name="name" 
+                            <input
+                                type="text"
+                                class="form-control search-input-custom px-3"
+                                id="categoryName"
+                                name="name"
                                 placeholder="e.g. Finance, Design, Health"
-                                required 
+                                required
                                 maxlength="50"
                             >
                         </div>
@@ -832,7 +802,6 @@ function filterUrl(array $overrides = []): string {
         </div>
     </div>
 
-    <!-- Profile & Workspace Settings Modal -->
     <div class="modal fade" id="settingsModal" tabindex="-1" aria-labelledby="settingsModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content glass-card border border-secondary border-opacity-25" style="border-radius: 1rem; overflow: hidden;">
@@ -847,7 +816,6 @@ function filterUrl(array $overrides = []): string {
                 <div class="modal-body py-3">
                     <div id="settingsModalAlert" class="alert py-2 small d-none" role="alert"></div>
 
-                    <!-- Navigation Tabs -->
                     <div class="settings-tabs">
                         <button type="button" class="settings-tab-btn active" data-settings-tab="profile" onclick="switchSettingsTab('profile')">
                             <i class="bi bi-person"></i> Profile
@@ -860,10 +828,9 @@ function filterUrl(array $overrides = []): string {
                         </button>
                     </div>
 
-                    <!-- Tab 1: Profile & Timezone -->
                     <form id="settingsForm" onsubmit="handleSettingsSubmit(event)">
                         <div class="settings-pane" id="settingsPane-profile">
-                            <!-- Account Card + Avatar Gradient Picker -->
+
                             <div class="p-3 rounded-4 mb-3" style="background: var(--input-bg); border: 1px solid var(--surface-border);">
                                 <div class="d-flex align-items-center justify-content-between gap-3 flex-wrap">
                                     <div class="d-flex align-items-center gap-3 min-w-0 flex-grow-1">
@@ -885,13 +852,11 @@ function filterUrl(array $overrides = []): string {
                                 </div>
                             </div>
 
-                            <!-- Custom Username -->
                             <div class="mb-3">
                                 <label for="settingsUsername" class="form-label small fw-semibold text-secondary mb-1">Display Username</label>
                                 <input type="text" class="search-input-custom" id="settingsUsername" name="username" value="<?= htmlspecialchars($username) ?>" minlength="3" maxlength="50" required oninput="updateAvatarPreview(this.value)">
                             </div>
 
-                            <!-- Local Timezone -->
                             <div class="mb-2">
                                 <div class="d-flex justify-content-between align-items-center mb-1">
                                     <label for="userTimezone" class="form-label small fw-semibold text-secondary mb-0">Local Timezone</label>
@@ -911,7 +876,6 @@ function filterUrl(array $overrides = []): string {
                                 </div>
                             </div>
 
-                            <!-- Productivity Streak & 7-Day Activity -->
                             <div class="p-3 rounded-4 mt-3 activity-card" style="background: var(--input-bg); border: 1px solid var(--surface-border);">
                                 <div class="d-flex align-items-center justify-content-between mb-2">
                                     <span class="fw-semibold small">7-Day Activity</span>
@@ -934,7 +898,6 @@ function filterUrl(array $overrides = []): string {
                             </div>
                         </div>
 
-                        <!-- Tab 2: Appearance & Alerts -->
                         <div class="settings-pane d-none" id="settingsPane-preferences">
                             <div class="mb-3">
                                 <label class="form-label small fw-semibold text-secondary mb-1">Appearance</label>
@@ -950,7 +913,6 @@ function filterUrl(array $overrides = []): string {
                                 </div>
                             </div>
 
-                            <!-- Theme Style Preset -->
                             <div class="mb-3">
                                 <label class="form-label small fw-semibold text-secondary mb-1">Theme Style</label>
                                 <div class="theme-style-grid" id="themeStyleGrid">
@@ -997,7 +959,6 @@ function filterUrl(array $overrides = []): string {
                                 </div>
                             </div>
 
-                            <!-- Desktop / Device Push Notifications -->
                             <div class="p-3 rounded-4 mt-3 d-flex align-items-center justify-content-between gap-2" style="background: var(--input-bg); border: 1px solid var(--surface-border);">
                                 <div>
                                     <div class="fw-semibold small d-flex align-items-center gap-2">
@@ -1023,7 +984,6 @@ function filterUrl(array $overrides = []): string {
                         </div>
                     </form>
 
-                    <!-- Tab 3: Security (Password) -->
                     <form id="passwordForm" class="settings-pane d-none" onsubmit="handlePasswordSubmit(event)">
                         <?php if ($hasPassword): ?>
                             <div class="mb-3">
@@ -1093,7 +1053,6 @@ function filterUrl(array $overrides = []): string {
         </div>
     </div>
 
-    <!-- Sign Out Confirmation Modal -->
     <div class="modal fade" id="logoutModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-sm">
             <div class="modal-content glass-card border-secondary border-opacity-25 shadow-lg">
@@ -1114,7 +1073,6 @@ function filterUrl(array $overrides = []): string {
         </div>
     </div>
 
-    <!-- Reusable Liquid Glass Confirmation Modal -->
     <div class="modal fade" id="confirmActionModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-sm">
             <div class="modal-content glass-card border-secondary border-opacity-25 shadow-lg">
@@ -1135,10 +1093,8 @@ function filterUrl(array $overrides = []): string {
         </div>
     </div>
 
-    <!-- Floating Toast Container -->
     <div class="orbit-toast-stack" id="orbitToastStack" aria-live="polite"></div>
 
-    <!-- Floating Focus Timer (Pomodoro) Widget -->
     <div class="focus-timer-pill d-none" id="focusTimerWidget">
         <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
             <div class="d-flex align-items-center gap-2 min-w-0">
@@ -1164,14 +1120,12 @@ function filterUrl(array $overrides = []): string {
         </div>
     </div>
 
-    <!-- Bootstrap 5 Bundle JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <!-- Interactive Lumen Cursor Engine -->
+
     <script src="assets/js/lumen.js?v=<?= filemtime(__DIR__ . '/assets/js/lumen.js') ?>"></script>
-    <!-- Smart Reminder & Alarm Engine -->
+
     <script src="assets/js/reminder.js?v=<?= filemtime(__DIR__ . '/assets/js/reminder.js') ?>"></script>
 
-    <!-- Client-Side Dashboard Logic -->
     <script>
         window.ORBIT_USER_ID = <?= (int)$userId ?>;
         window.ORBIT_USER_TZ = <?= json_encode($userTz) ?>;

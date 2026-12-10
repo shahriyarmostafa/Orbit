@@ -1,17 +1,12 @@
 <?php
-/**
- * Orbit - Google OAuth 2.0 Login Initiator
- * Redirects user to Google OAuth consent screen with CSRF state token.
- */
 
 require_once __DIR__ . '/config/config.php';
 require_once __DIR__ . '/helpers/auth.php';
 
 requireGuest();
 
-// Check if credentials are still placeholders
 if (in_array(GOOGLE_CLIENT_ID, ['', 'YOUR_GOOGLE_CLIENT_ID', 'YOUR_GOOGLE_CLIENT_ID_HERE'], true)) {
-    // Show friendly configuration screen
+
     ?>
     <!DOCTYPE html>
     <html lang="en" data-bs-theme="dark">
@@ -80,7 +75,6 @@ if (in_array(GOOGLE_CLIENT_ID, ['', 'YOUR_GOOGLE_CLIENT_ID', 'YOUR_GOOGLE_CLIENT
     exit;
 }
 
-// Generate state token for CSRF protection during OAuth flow
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
