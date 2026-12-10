@@ -161,6 +161,7 @@
             const msg = event.data;
             if (!msg || msg.type !== 'orbit_notif_action' || !msg.taskId) return;
             const taskId = Number(msg.taskId);
+            if (!Number.isFinite(taskId) || taskId <= 0) return;
             const toastEl = document.querySelector(`.orbit-reminder-card[data-task-id="${taskId}"]`);
             if (msg.action === 'snooze_5') {
                 snoozeReminder(taskId, 5, toastEl);
@@ -182,6 +183,7 @@
         const title = isAlarm ? `⏰ Alarm: ${task.title}` : `Orbit Reminder: ${task.title}`;
         const options = {
             body: `${dueLabel} • Priority: ${(task.priority || 'medium').toUpperCase()}`,
+            icon: 'assets/icons/icon-192.png',
             tag: `orbit-task-${task.id}`,
             silent: true,
             requireInteraction: isAlarm,

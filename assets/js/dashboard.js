@@ -1537,6 +1537,8 @@ async function togglePinTask(taskId, btn) {
 // Live Task Countdowns (ticks every 1s)
 function updateTaskCountdowns() {
     const nowSec = Math.floor(Date.now() / 1000);
+    let shouldPollReminders = false;
+
     document.querySelectorAll('.pill-countdown[data-due-ts]').forEach(pill => {
         if (pill.closest('.task-row.is-done')) return;
         const dueTs = parseInt(pill.dataset.dueTs, 10);
@@ -1544,6 +1546,13 @@ function updateTaskCountdowns() {
         const diff = dueTs - nowSec;
         const textEl = pill.querySelector('.countdown-text');
         if (!textEl) return;
+
+        if (diff > 0) {
+            pill.dataset.wasPositive = '1';
+        } else if (pill.dataset.wasPositive === '1' && !pill.dataset.triggeredDue) {
+            pill.dataset.triggeredDue = '1';
+            shouldPollReminders = true;
+        }
 
         const abs = Math.abs(diff);
         const d = Math.floor(abs / 86400);
@@ -1566,6 +1575,10 @@ function updateTaskCountdowns() {
             textEl.textContent = nextText;
         }
     });
+
+    if (shouldPollReminders && typeof window.orbitCheckRemindersNow === 'function') {
+        window.orbitCheckRemindersNow();
+    }
 }
 updateTaskCountdowns();
 setInterval(() => {
