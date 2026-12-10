@@ -1,14 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <defs>
-    <linearGradient id="orbitBg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#6366f1"/>
-      <stop offset="50%" stop-color="#8b5cf6"/>
-      <stop offset="100%" stop-color="#06b6d4"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="148" fill="url(#orbitBg)"/>
-  <circle cx="256" cy="256" r="128" stroke="#ffffff" stroke-width="22"/>
-  <path d="M 181.7 240.2 A 76 76 0 0 1 253.3 180.1" stroke="#ffffff" stroke-width="20" stroke-linecap="round"/>
-  <path d="M 330.3 271.8 A 76 76 0 0 1 258.7 331.9" stroke="#ffffff" stroke-width="20" stroke-linecap="round"/>
-  <circle cx="256" cy="256" r="28" fill="#ffffff"/>
+  <rect width="512" height="512" rx="124" fill="#4B43E8"/>
+  <path d="M 382 198 A 144 144 0 1 1 304 114" stroke="#ffffff" stroke-width="46" stroke-linecap="round"/>
+  <circle cx="364" cy="144" r="32" fill="#22D3EE"/>
+  <path d="M 190 264 L 238 310 L 326 220" stroke="#ffffff" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

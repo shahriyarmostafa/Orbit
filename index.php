@@ -73,8 +73,8 @@ function filterUrl(array $overrides = []): string {
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Orbit">
     <link rel="manifest" href="manifest.json">
-    <link rel="icon" type="image/svg+xml" href="assets/icons/orbit.svg">
-    <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+    <link rel="icon" type="image/png" href="assets/icons/icon-192.png?v=<?= filemtime(__DIR__ . '/assets/icons/icon-192.png') ?>">
+    <link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=<?= filemtime(__DIR__ . '/assets/icons/icon-192.png') ?>">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -126,9 +126,7 @@ function filterUrl(array $overrides = []): string {
         <aside class="app-sidebar">
 
             <a href="index.php" class="brand-section mb-3">
-                <div class="brand-badge">
-                    <i class="bi bi-disc"></i>
-                </div>
+                <div class="brand-badge" style="padding: 0; background: transparent; overflow: hidden;"><img src="assets/icons/orbit-logo.png" alt="Orbit" style="width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit;"></div>
                 <div>
                     <div class="brand-title">Orbit</div>
                     <div class="text-secondary" style="font-size: 0.75rem; font-weight: 500;">Productivity OS</div>

@@ -37,8 +37,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Orbit">
     <link rel="manifest" href="manifest.json">
-    <link rel="icon" type="image/svg+xml" href="assets/icons/orbit.svg">
-    <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+    <link rel="icon" type="image/png" href="assets/icons/icon-192.png?v=<?= filemtime(__DIR__ . '/assets/icons/icon-192.png') ?>">
+    <link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=<?= filemtime(__DIR__ . '/assets/icons/icon-192.png') ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -442,9 +442,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </button>
 
             <div class="text-center mb-4">
-                <div class="brand-badge">
-                    <i class="bi bi-disc"></i>
-                </div>
+                <div class="brand-badge" style="padding: 0; background: transparent; overflow: hidden;"><img src="assets/icons/orbit-logo.png" alt="Orbit" style="width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit;"></div>
                 <h2 class="fw-bold mb-1 tracking-tight text-white">Orbit</h2>
                 <p class="text-secondary small mb-0">Enter your credentials to access your workspace</p>
             </div>
